@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>주간 시장 리서치 · 미국 · 한국</title>
+<meta name="description" content="매주 토요일 자동 발행되는 미국·한국 시장 주간 리서치. 숫자는 코드가 공식 데이터에서 만들고, 해석은 AI가 쓰며, 본문 숫자는 코드가 다시 검증한다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1416);--ink:light-dark(#14161a,#e6eaeb);--mute:light-dark(#5d6670,#9aa6ab);--rule:light-dark(#d9dde0,#26363a);--soft:light-dark(#f3f6f6,#132024);--us:light-dark(#1f4e8c,#7fa9e6);--kr:light-dark(#0b5d63,#5fc3c9)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 "Noto Sans KR",system-ui,sans-serif}
+.wrap{max-width:1040px;margin:0 auto;padding:0 max(5vw,16px)}
+header{border-bottom:3px double var(--ink);padding:clamp(32px,6vw,72px) 0 28px}
+.kicker{font-size:13px;letter-spacing:.08em;color:var(--mute);margin:0 0 10px}
+h1,h2{font-family:"Noto Serif KR",serif;font-weight:700;line-height:1.2;margin:0;text-wrap:balance}
+h1{font-size:clamp(30px,5vw,48px)}
+.lede{max-width:62ch;color:var(--mute);margin:16px 0 0}
+.desks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:0;border-bottom:1px solid var(--rule)}
+.desk{padding:32px 0 36px;border-top:4px solid var(--c)}
+.desk+.desk{border-left:1px solid var(--rule);padding-left:clamp(20px,3vw,40px)}
+@media(max-width:900px){.desk+.desk{border-left:0;padding-left:0}}
+.desk>*:not(.foot){padding-right:clamp(0px,3vw,40px)}
+.tag{display:inline-block;font-size:12px;font-weight:700;color:var(--c);letter-spacing:.04em;margin-bottom:10px}
+h2{font-size:clamp(24px,3vw,30px)}
+.sched{font-size:14px;color:var(--mute);margin:8px 0 18px}
+.latest{background:var(--soft);border-left:3px solid var(--c);padding:12px 14px;margin:0 0 18px;min-height:74px}
+.latest small{display:block;font-size:12px;color:var(--mute)}
+.latest b{font-family:"Noto Serif KR",serif;font-size:18px;font-weight:700}
+ul{padding-left:18px;margin:0 0 22px}li{margin-bottom:6px}
+.go{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border:1px solid var(--c);color:var(--c);border-radius:22px;text-decoration:none;font-weight:500}
+.go:hover,.go:focus-visible{background:var(--c);color:var(--bg);outline:none}
+.src{font-size:13px;color:var(--mute);margin:14px 0 0}.src a{color:var(--mute)}
+section.how{padding:36px 0}
+.how h2{font-size:22px;margin-bottom:14px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:18px;counter-reset:s;margin:0;padding:0;list-style:none}
+.steps li{counter-increment:s;border-top:1px solid var(--rule);padding-top:10px;font-size:15px}
+.steps li::before{content:counter(s,decimal-leading-zero);display:block;font-family:"Noto Serif KR",serif;font-weight:700;color:var(--mute)}
+footer{border-top:3px double var(--ink);padding:24px 0 40px;font-size:13px;color:var(--mute)}
+footer p{margin:0 0 8px;max-width:none}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <p class="kicker">WEEKLY MARKET RESEARCH · 매주 토요일 자동 발행</p>
+  <h1>미국과 한국 시장, 한 주를 숫자로 정리한다</h1>
+  <p class="lede">두 개의 주간 리서치를 매주 토요일 아침 자동으로 발행한다. 숫자는 코드가 공식 데이터에서 직접 만들고, 해석은 AI가 쓰며, 본문의 숫자는 코드가 다시 대조해 검증한다.</p>
+</div></header>
+
+<main class="wrap">
+  <div class="desks">
+    <article class="desk" style="--c:var(--us)" id="us">
+      <span class="tag">미국 · US MARKET</span>
+      <h2>미국 시장 7인 AI 에이전트 주간 브리핑</h2>
+      <p class="sched">매주 토요일 08:17 KST · 데이터 FRED</p>
+      <div class="latest" data-src="/us-market-council/"><small>최신 브리핑</small><b>불러오는 중…</b></div>
+      <ul>
+        <li>공개 저작에 근거한 투자 프레임워크 7개를 적용한 AI 에이전트가 같은 거시 데이터로 3라운드 토론</li>
+        <li>CIO 에이전트가 합의점·충돌점과 자산군 5개에 대한 단기·중기 시각을 종합</li>
+        <li>과거 시각은 이후 실제 지표로 자동 채점해 적중 기록으로 공개</li>
+      </ul>
+      <a class="go" href="/us-market-council/">미국 브리핑 보기 →</a>
+      <p class="src"><a href="https://github.com/JihoKim1108/us-market-council">소스 코드</a></p>
+    </article>
+    <article class="desk" style="--c:var(--kr)" id="kr">
+      <span class="tag">한국 · KR MARKET</span>
+      <h2>한국 경제지표·섹터 주간 전략</h2>
+      <p class="sched">매주 토요일 09:00 KST · 데이터 ECOS·KRX·DART·관세청</p>
+      <div class="latest" data-src="/kr-analyst-weekly/"><small>최신 보고서</small><b>불러오는 중…</b></div>
+      <ul>
+        <li>매크로(금리·환율·물가·경기·수출)와 경제지표 35개 탐색기(2016년~)</li>
+        <li>KOSPI 업종 전체의 수익률·상대강도 z-score 히트맵</li>
+        <li>반도체 심층 분석: 실적·밸류에이션, 수출 단가·물량 분해, 반증 조건과 지난주 판단 점검</li>
+      </ul>
+      <a class="go" href="/kr-analyst-weekly/">한국 보고서 보기 →</a>
+      <p class="src"><a href="https://github.com/JihoKim1108/kr-analyst-weekly">소스 코드</a></p>
+    </article>
+  </div>
+
+  <section class="how">
+    <h2>어떻게 만드는가</h2>
+    <ol class="steps">
+      <li>공식 API에서 매주 새로 받는다. 스크래핑은 쓰지 않는다.</li>
+      <li>코드가 모든 숫자를 계산해 번호 붙은 사실 목록으로 만든다.</li>
+      <li>AI는 그 목록만 근거로 해석을 쓰고, 문장마다 근거 번호를 단다.</li>
+      <li>코드가 본문 숫자를 사실 목록과 대조하고, 맞지 않으면 다시 쓰게 한다.</li>
+    </ol>
+  </section>
+</main>
+
+<footer><div class="wrap">
+  <p>정보 제공용이며 투자 권유가 아니다. 특정 종목·상품의 매수·매도 의견이나 목표주가를 제시하지 않는다. AI가 생성한 해석은 틀릴 수 있다.</p>
+  <p>자료: FRED, 한국거래소(KRX 통계정보), 한국은행 ECOS, 관세청, 금융감독원 DART. 가공·해석은 본 사이트의 책임이며, 원천 데이터는 게시하지 않는다.</p>
+</div></footer>
+
+<script>
+// 같은 도메인의 각 프로젝트 페이지에서 최신 제목을 읽어 온다. 실패하면 발행 일정을 보여준다.
+document.querySelectorAll(".latest").forEach(async el=>{
+  const b=el.querySelector("b");
+  try{
+    const r=await fetch(el.dataset.src,{cache:"no-cache"});
+    if(!r.ok)throw 0;
+    const d=new DOMParser().parseFromString(await r.text(),"text/html");
+    const h=d.querySelector("h1")?.textContent.trim()||d.title;
+    const m=(d.title.match(/\d{4}-(W\d{2}|\d{2}-\d{2})/)||[])[0];
+    b.textContent=h;
+    if(m){const s=el.querySelector("small");s.textContent+=" · "+m}
+  }catch(e){b.textContent="첫 보고서 준비 중";b.style.color="var(--mute)"}
+});
+</script>
+</body>
+</html>
