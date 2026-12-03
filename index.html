@@ -102,7 +102,7 @@ document.querySelectorAll(".latest").forEach(async el=>{
     const r=await fetch(el.dataset.src,{cache:"no-cache"});
     if(!r.ok)throw 0;
     const d=new DOMParser().parseFromString(await r.text(),"text/html");
-    const h=d.querySelector("h1")?.textContent.trim()||d.title;
+    const h=(d.querySelector(".glance-regime")||d.querySelector("h1"))?.textContent.trim()||d.title;
     const m=(d.title.match(/\d{4}-(W\d{2}|\d{2}-\d{2})/)||[])[0];
     b.textContent=h;
     if(m){const s=el.querySelector("small");s.textContent+=" · "+m}
