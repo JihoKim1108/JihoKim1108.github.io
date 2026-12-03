@@ -10,7 +10,7 @@
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1416);--ink:light-dark(#14161a,#e6eaeb);--mute:light-dark(#5d6670,#9aa6ab);--rule:light-dark(#d9dde0,#26363a);--soft:light-dark(#f3f6f6,#132024);--us:light-dark(#1f4e8c,#7fa9e6);--kr:light-dark(#0b5d63,#5fc3c9)}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 "Noto Sans KR",system-ui,sans-serif}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 "Noto Sans KR",system-ui,sans-serif;word-break:keep-all;overflow-wrap:break-word}
 .wrap{max-width:1040px;margin:0 auto;padding:0 max(5vw,16px)}
 header{border-bottom:3px double var(--ink);padding:clamp(32px,6vw,72px) 0 28px}
 .kicker{font-size:13px;letter-spacing:.08em;color:var(--mute);margin:0 0 10px}
@@ -39,9 +39,23 @@ section.how{padding:36px 0}
 .steps li::before{content:counter(s,decimal-leading-zero);display:block;font-family:"Noto Serif KR",serif;font-weight:700;color:var(--mute)}
 footer{border-top:3px double var(--ink);padding:24px 0 40px;font-size:13px;color:var(--mute)}
 footer p{margin:0 0 8px;max-width:none}
+/* 사이트 간 공통 내비게이션 — jihokim1108.github.io · us-market-council · kr-analyst-weekly 세 저장소에 같은 코드 */
+.xnav{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:0 max(5vw,16px);background:#0b1013;color:#b9c3c7;font:500 13.5px/1.2 "Noto Sans KR",system-ui,-apple-system,sans-serif;border-bottom:1px solid #1f2a2e;color-scheme:dark;letter-spacing:0;word-break:keep-all}
+.xnav a{color:inherit;text-decoration:none}
+.xnav-home{font-weight:700;color:#fff;white-space:nowrap}
+.xnav-links{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
+.xnav-links::-webkit-scrollbar{display:none}
+.xnav-links a{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;white-space:nowrap;border-bottom:2px solid transparent;border-top:2px solid transparent}
+.xnav-links a:hover{color:#fff}
+.xnav-links a[aria-current]{color:#fff;border-bottom-color:var(--xc)}
+.xnav a:focus-visible{outline:2px solid #5fc3c9;outline-offset:-2px}
+.xnav-links a[data-s=home]{--xc:#e6eaeb}.xnav-links a[data-s=us]{--xc:#7fa9e6}.xnav-links a[data-s=kr]{--xc:#5fc3c9}
+@media(max-width:520px){.xnav{padding:0 8px}.xnav-home{display:none}.xnav-links{flex:1;justify-content:space-around}}
+@media print{.xnav{display:none}}
 </style>
 </head>
 <body>
+<nav class="xnav" aria-label="리서치 사이트"><a class="xnav-home" href="https://jihokim1108.github.io/">주간 시장 리서치</a><span class="xnav-links"><a data-s="home" href="https://jihokim1108.github.io/" aria-current="true">홈</a><a data-s="us" href="https://jihokim1108.github.io/us-market-council/">미국 위원회</a><a data-s="kr" href="https://jihokim1108.github.io/kr-analyst-weekly/">한국 증시</a></span></nav>
 <header><div class="wrap">
   <p class="kicker">WEEKLY MARKET RESEARCH · 매주 토요일 자동 발행</p>
   <h1>미국과 한국 시장, 한 주를 숫자로 정리한다</h1>
