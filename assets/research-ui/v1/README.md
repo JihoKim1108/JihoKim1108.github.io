@@ -14,3 +14,10 @@
 | `manifest.json` | 파일별 sha256 |
 
 색 규칙: 가격 변화는 상승 빨강·하락 파랑(한국 관례)이고 항상 ▲▼와 부호를 함께 쓴다. 스탠스는 확대 청록·중립 회색·축소 주황이며 칩에 글자 라벨과 화살표를 넣는다. 호박색은 정정 고지와 데이터 한계에만 쓴다.
+
+각주 마크업(문단 안에서 쓰므로 팝오버 안에는 블록 요소를 넣지 않는다):
+
+```html
+<p>문장이다.<span class="ru-fn"><button type="button" class="ru-fn-btn" aria-expanded="false" aria-controls="fn-1" aria-label="근거 2개">[1]</button><span class="ru-fn-pop" id="fn-1" role="tooltip" hidden><span class="ru-fn-item"><span class="ru-fn-id">M01</span>기준금리 3.25% · 기준 … · 출처</span>…</span></span></p>
+<ol class="ru-fn-list"><li><span class="ru-fn-id">M01</span>…</li></ol>   <!-- JS 없음·인쇄 때 보이는 문단 끝 목록 -->
+```

@@ -64,6 +64,9 @@ def test_footnote_popover_click_escape_and_hidden_list(server, browser):
     pg = browser.new_page()
     pg.goto(server + "/tests/ui_fixture.html")
     assert not pg.is_visible(".ru-fn-list")           # JS on: list hidden, popover used instead
+    # the popover must not break the paragraph (an <ol> inside <p> would close it in the parser)
+    assert pg.evaluate("document.querySelectorAll('#a > p').length") == 1
+    assert "다음 문장도 같은 문단이다" in pg.inner_text("#a > p")
     pg.click(".ru-fn-btn")
     assert pg.is_visible("#fn-1") and pg.get_attribute(".ru-fn-btn", "aria-expanded") == "true"
     pg.keyboard.press("Escape")

@@ -134,8 +134,9 @@
   color: var(--ru-text); border: 1px solid var(--ru-border); border-radius: var(--ru-radius); padding: var(--ru-s3);
   box-shadow: 0 8px 24px rgba(0,0,0,.28); font-size: var(--ru-fs-12); line-height: 1.5; text-align: left; }
 .ru-fn-pop[hidden] { display: none; }
-.ru-fn-pop ol, .ru-fn-list { margin: 0; padding-left: 0; list-style: none; }
-.ru-fn-pop li, .ru-fn-list li { margin: 0 0 4px; }
+.ru-fn-list { margin: 0; padding-left: 0; list-style: none; }
+/* popover items are spans: an <ol> inside a <p> would close the paragraph in the HTML parser */
+.ru-fn-pop .ru-fn-item, .ru-fn-list li { display: block; margin: 0 0 4px; }
 .ru-fn-id { font-family: ui-monospace, Menlo, monospace; color: var(--ru-text-2); margin-right: 4px; }
 .ru-fn-list { font-size: var(--ru-fs-12); color: var(--ru-text-2); border-left: 2px solid var(--ru-border); padding-left: var(--ru-s3); margin: -8px 0 var(--ru-s4); }
 html:not(.js) .ru-fn-btn { pointer-events: none; }
