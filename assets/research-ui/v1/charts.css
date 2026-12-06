@@ -29,3 +29,10 @@
 .ru-chart .marker { fill: var(--ru-chart-1); stroke: var(--ru-surface); stroke-width: 2; }
 .ru-chart .bar-up { fill: var(--ru-up); }
 .ru-chart .bar-down { fill: var(--ru-down); }
+
+/* narrow screens: the SVG scales down, so axis and end labels get larger user units to stay ≥ ~10px */
+@media (max-width: 640px) {
+  .ru-chart { padding: var(--ru-s3); }
+  .ru-chart .axis text, .ru-chart .tick { font-size: 19px; }
+  .ru-chart .lab { font-size: 19px; }
+}
