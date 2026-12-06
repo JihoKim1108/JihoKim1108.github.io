@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="dark">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ui fixture</title>
+<link rel="stylesheet" href="/assets/research-ui/v1/tokens.css"><link rel="stylesheet" href="/assets/research-ui/v1/base.css">
+<link rel="stylesheet" href="/assets/research-ui/v1/components.css"><script src="/assets/research-ui/v1/ui.js"></script></head>
+<body>
+<button type="button" class="ru-theme" data-theme-toggle>다크</button>
+<div class="ru-wrap ru-layout">
+<details class="ru-toc" open><summary>목차</summary><ol><li><a href="#a">A</a></li><li><a href="#b">B</a></li></ol></details>
+<div class="ru-main">
+<section id="a" style="min-height:1200px"><p>문장이다.<span class="ru-fn"><button type="button" class="ru-fn-btn" aria-expanded="false" aria-controls="fn-1" aria-label="근거 2개">[1]</button><span class="ru-fn-pop" id="fn-1" role="tooltip" hidden><ol><li><span class="ru-fn-id">M01</span>기준금리 3.25%</li><li><span class="ru-fn-id">M02</span>국고채 3년 3.74%</li></ol></span></span></p>
+<ol class="ru-fn-list"><li><span class="ru-fn-id">M01</span>기준금리 3.25%</li></ol></section>
+<section id="b" style="min-height:1200px"><textarea id="sum" hidden>요약 본문</textarea><button type="button" data-copy-target="sum">요약 복사</button><span class="ru-status" aria-live="polite"></span></section>
+</div></div></body></html>

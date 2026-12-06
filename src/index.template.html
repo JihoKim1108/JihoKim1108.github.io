@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>주간 시장 리서치 · 미국 · 한국</title>
+<meta name="description" content="매주 토요일 자동 발행되는 미국·한국 시장 주간 리서치. 숫자는 코드가 공식 데이터에서 만들고, 해석은 AI가 쓰며, 본문 숫자와 날짜는 코드가 다시 검증한다.">
+{{HEAD}}
+</head>
+<body>
+{{SITE_HEADER}}
+<main id="main" class="ru-wrap">
+  <section class="ru-report-head" aria-labelledby="hub-title">
+    <p class="ru-eyebrow">주간 시장 리서치 · 매주 토요일 자동 발행</p>
+    <h1 class="ru-title" id="hub-title">미국과 한국 시장, 한&nbsp;주를 숫자로 정리한다</h1>
+    <p class="ru-lede">두 개의 주간 리서치를 매주 토요일 아침 자동으로 발행한다. 숫자는 코드가 공식 데이터에서 직접 만들고, 해석은 AI가 쓰며, 본문의 숫자와 날짜는 코드가 다시 대조해 검증한다.</p>
+  </section>
+
+  <section class="ru-cards" id="latest" aria-label="최신 회차">
+    <article class="ru-card ru-latest" id="latest-us" data-latest-src="/us-market-council/latest.json">
+      <p class="ru-eyebrow">미국 · 7인 AI 에이전트 위원회</p>
+      <h2 class="ru-latest-title">최신 회차는 미국 브리핑 페이지에서 볼 수 있습니다</h2>
+      <p class="ru-latest-meta ru-muted ru-small">매주 토요일 08:17 KST · 데이터 FRED</p>
+      <p class="ru-latest-summary">공개 저작에 근거한 투자 프레임워크 7개를 적용한 AI 에이전트가 같은 거시 데이터로 토론하고, CIO 에이전트가 자산군 5개에 대한 단기·중기 시각과 다음 주 이벤트별 시나리오를 낸다.</p>
+      <p><a class="ru-btn ru-btn-primary ru-latest-link" href="https://jihokim1108.github.io/us-market-council/">미국 브리핑 보기 →</a></p>
+    </article>
+    <article class="ru-card ru-latest" id="latest-kr" data-latest-src="/kr-analyst-weekly/latest.json">
+      <p class="ru-eyebrow">한국 · 경제지표·섹터 주간 전략</p>
+      <h2 class="ru-latest-title">최신 회차는 한국 보고서 페이지에서 볼 수 있습니다</h2>
+      <p class="ru-latest-meta ru-muted ru-small">매주 토요일 09:00 KST · 데이터 ECOS·KRX·DART·관세청</p>
+      <p class="ru-latest-summary">매크로(금리·환율·물가·경기·수출), KOSPI 업종 수익률·상대강도, 투자자별 수급, 반도체 심층(PBR 밴드·영업이익률 사이클)과 다음 주 일정을 다룬다.</p>
+      <p><a class="ru-btn ru-btn-primary ru-latest-link" href="https://jihokim1108.github.io/kr-analyst-weekly/">한국 보고서 보기 →</a></p>
+    </article>
+  </section>
+
+  <section class="ru-keypoints" aria-labelledby="kp-title">
+    <h2 id="kp-title">핵심 요약</h2>
+    <ol>
+      <li>모든 숫자는 공식 API(FRED, 한국은행 ECOS, 한국거래소, 금융감독원 DART, 관세청)에서 매주 새로 받아 코드가 계산한다. 스크래핑은 쓰지 않는다.</li>
+      <li>AI는 코드가 만든 사실 목록만 근거로 해석을 쓰고, 코드가 본문 숫자와 날짜·시점 표현을 사실 목록의 발표일과 대조한다. 맞지 않는 문장은 다시 쓰게 하고, 그래도 남으면 코드가 만든 문장으로 바꾼다.</li>
+      <li>판단마다 반증 조건을 남기고, 다음 회차에 코드가 실제 지표로 점검·채점한다.</li>
+    </ol>
+  </section>
+
+  <section class="ru-section" id="how" aria-labelledby="how-title">
+    <h2 class="ru-h2" id="how-title">어떻게 만드는가</h2>
+    <div class="ru-grid-2">
+      <div class="ru-card">
+        <h3>미국: 위원회 토론</h3>
+        <p>FRED 거시 지표와 S&amp;P 500 이익·밸류에이션 지표를 앵커 표로 만든다. 7개 에이전트가 3라운드로 토론하고 CIO가 결론, 자산군 시각, 다음 주 일정별 시나리오를 낸다. 지난 시각은 이후 지표로 채점해 공개한다.</p>
+        <p class="ru-small ru-muted"><a href="https://github.com/JihoKim1108/us-market-council">소스 코드</a></p>
+      </div>
+      <div class="ru-card">
+        <h3>한국: 애널리스트 보고서</h3>
+        <p>ECOS·관세청 지표와 KRX 업종·종목 데이터를 가공해 번호 붙은 사실 목록을 만든다. AI가 섹션별 초안을 쓰고 별도 비평 단계가 논리를 검토한다. 원천 데이터는 게시하지 않고 가공 결과만 게시한다.</p>
+        <p class="ru-small ru-muted"><a href="https://github.com/JihoKim1108/kr-analyst-weekly">소스 코드</a></p>
+      </div>
+    </div>
+  </section>
+</main>
+{{SITE_FOOTER}}
+</body>
+</html>
