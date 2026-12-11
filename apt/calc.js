@@ -183,6 +183,23 @@
     return byName !== null ? byName : byUmd !== null ? byUmd : bySgg;
   }
 
+  /* 후보로 쓸 만한 단지·평형인가: 표본이 너무 적거나, 거래가 드문 작은 단지이거나, 그 지역 평당가에 비해
+     턱없이 싼(지분·소형 건물 같은) 거래는 한계 시세를 왜곡하므로 뺀다.
+     u.minN6: 평형의 6개월 거래 수 하한(기본 3). u.minTrades24: 단지 전체 24개월 거래 수 하한(기본 20, 세대수 대용).
+     u.minPppRatio: 지역 6개월 중위 평당가 대비 하한(기본 0.6). u.regionPpp: {시군구코드: 평당가}. u.filter === false면 거르지 않는다. */
+  function candidateOk(c, s, u) {
+    u = u || {};
+    if (u.filter === false) return true;
+    var minN6 = u.minN6 === undefined ? 3 : u.minN6, minT = u.minTrades24 === undefined ? 20 : u.minTrades24;
+    var ratio = u.minPppRatio === undefined ? 0.6 : u.minPppRatio;
+    if ((s.n6 || 0) < minN6) return false;
+    var t24 = c.sizes.reduce(function (a, z) { return a + (z.n24 || 0); }, 0);
+    if (t24 < minT) return false;
+    var rp = u.regionPpp && u.regionPpp[c.sgg];
+    if (rp && s.med && s.area && s.med / s.area * 3.3058 < rp * ratio) return false;
+    return true;
+  }
+
   /* 한계 시세: 비교할 집 target {sgg, umd, name, area, price, grade}보다 급지가 높은(숫자가 작은) 단지 중
      minArea 이상에서 가장 싼 총액(byTotal)과 가장 적은 필요 현금(byCash) */
   function limitPrice(policy, complexes, grades, target, u) {
@@ -191,7 +208,7 @@
       var g = gradeOf(grades, c);
       if (g === null || g === undefined || g >= target.grade) return;
       c.sizes.forEach(function (s) {
-        if (!s.med || s.area < (u.minArea || 0)) return;
+        if (!s.med || s.area < (u.minArea || 0) || !candidateOk(c, s, u)) return;
         var live = requiredCash(policy, c.sgg, s.med, s.area, { mode: "live", moving: u.moving, income: u.income, otherDebtPay: u.otherDebtPay, rate: u.rate });
         var gap = gapAllowed(policy, c.sgg) && s.jeonse ? requiredCash(policy, c.sgg, s.med, s.area, { mode: "gap", jeonse: s.jeonse }) : null;
         cands.push({ c: c, s: s, grade: g, price: s.med, cash: live.cash, gapCash: gap ? gap.cash : null, low: s.n6 < 3 });
@@ -210,7 +227,7 @@
   }
 
   var API = { loanLimit: loanLimit, acqTax: acqTax, brokerFee: brokerFee, requiredCash: requiredCash, effectivePolicy: effectivePolicy,
-    gapAllowed: gapAllowed, myFunds: myFunds, scenario: scenario, gradeOf: gradeOf, limitPrice: limitPrice, addMonths: addMonths, wonText: wonText,
+    gapAllowed: gapAllowed, myFunds: myFunds, scenario: scenario, gradeOf: gradeOf, candidateOk: candidateOk, limitPrice: limitPrice, addMonths: addMonths, wonText: wonText,
     annuityFactor: annuityFactor };
   if (typeof module !== "undefined" && module.exports) module.exports = API;
   else root.AptCalc = API;

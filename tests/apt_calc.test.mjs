@@ -71,12 +71,23 @@ test("급지 찾기: 단지 > 동 > 구", () => {
 test("한계 시세: 상급지 중 최소 평형 이상에서 가장 싼 곳", () => {
   const grades = [{ sgg: "11440", umd: "", name: "", grade: 3 }, { sgg: "11440", umd: "아현동", name: "", grade: 2 }];
   const cx = [
-    { sgg: "11440", umd: "아현동", name: "A", sizes: [{ area: 59, med: 170000, n6: 5 }, { area: 84, med: 210000, n6: 5 }] },
-    { sgg: "11440", umd: "성산동", name: "B", sizes: [{ area: 84, med: 120000, n6: 5 }] },
+    { sgg: "11440", umd: "아현동", name: "A", sizes: [{ area: 59, med: 170000, n6: 5, n24: 15 }, { area: 84, med: 210000, n6: 5, n24: 15 }] },
+    { sgg: "11440", umd: "성산동", name: "B", sizes: [{ area: 84, med: 120000, n6: 5, n24: 30 }] },
   ];
   const t = { sgg: "11440", umd: "성산동", name: "B", area: 84, price: 175000, grade: 3 };
   const r = C.limitPrice(policy, cx, grades, t, { minArea: 59 });
   assert.equal(r.byTotal.price, 170000);
   assert.equal(r.totalSignal, true);
   assert.equal(C.limitPrice(policy, cx, grades, t, { minArea: 84 }).byTotal.price, 210000);
+});
+
+test("한계 시세 후보 거르기: 표본·단지 규모·지역 시세", () => {
+  const c = (n6, n24, med) => ({ sgg: "11590", sizes: [{ area: 84, med, n6, n24 }] });
+  const u = { regionPpp: { "11590": 6000 } };
+  assert.equal(C.candidateOk(c(5, 30, 170000), c(5, 30, 170000).sizes[0], u), true);
+  assert.equal(C.candidateOk(c(1, 30, 170000), c(1, 30, 170000).sizes[0], u), false); // 6개월 1건
+  assert.equal(C.candidateOk(c(5, 5, 170000), c(5, 5, 170000).sizes[0], u), false); // 작은 단지
+  const cheap = c(5, 30, 60000); // 평당 약 2,360만 < 6,000만의 60%
+  assert.equal(C.candidateOk(cheap, cheap.sizes[0], u), false);
+  assert.equal(C.candidateOk(cheap, cheap.sizes[0], { filter: false }), true);
 });
