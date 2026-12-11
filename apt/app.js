@@ -427,6 +427,7 @@
         h("td", { class: "num", "data-label": "해제 비율", text: pct(r.cancel_ratio) }), h("td", { class: "num", "data-label": "신고가 비율", text: pct(r.newhigh_ratio) }),
         h("td", { "data-label": "월별 거래" }, [spark(r.monthly)])]);
     })));
+    if (window.ResearchUI && window.ResearchUI.moreRows) window.ResearchUI.moreRows(out.querySelector("table"), 10, "전체 지역 보기");
   }
   function spark(monthly) {
     var W = 120, H = 28, max = Math.max.apply(null, monthly.map(function (m) { return m.n; }).concat(1)), bw = W / monthly.length;

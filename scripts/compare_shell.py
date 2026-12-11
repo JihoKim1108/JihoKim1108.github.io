@@ -1,7 +1,7 @@
 """Compare the shared header/footer skeleton of several pages (RV-16).
 
-Usage: python3 scripts/compare_shell.py <file-or-url> [<file-or-url> ...]
-Every page must have the skeleton of assets/research-ui/v1/partials. Exit 1 on any difference."""
+Usage: python3 scripts/compare_shell.py [--ui v1|v2] <file-or-url> [<file-or-url> ...]
+Every page must have the skeleton of assets/research-ui/<ui>/partials (default v2; the US/KR repos still vendor v1). Exit 1 on any difference."""
 from __future__ import annotations
 
 import sys
@@ -11,7 +11,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from shell_dom import fill_partials, skeleton  # noqa: E402
 
-PARTIALS = Path(__file__).resolve().parents[1] / "assets/research-ui/v1/partials"
+UI_ROOT = Path(__file__).resolve().parents[1] / "assets/research-ui"
+PARTIALS = UI_ROOT / "v2/partials"
 
 
 def reference() -> list:
@@ -27,6 +28,9 @@ def load(src: str) -> str:
 
 
 def main(srcs: list[str]) -> int:
+    global PARTIALS
+    if srcs[:1] == ["--ui"]:
+        PARTIALS, srcs = UI_ROOT / srcs[1] / "partials", srcs[2:]
     ref, bad = reference(), 0
     for s in srcs:
         got = skeleton(load(s))
