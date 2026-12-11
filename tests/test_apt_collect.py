@@ -15,7 +15,9 @@ TRADE_XML = """<?xml version="1.0" encoding="UTF-8"?><response><header><resultCo
 <dealYear>2026</dealYear><dealMonth>11</dealMonth><dealDay>9</dealDay><buildYear>2014</buildYear><cdealType>O</cdealType></item>
 <item><aptNm>마포 래미안푸르지오</aptNm><umdNm>아현동</umdNm><excluUseAr>84.97</excluUseAr><dealAmount>190,000</dealAmount>
 <dealYear>2025</dealYear><dealMonth>3</dealMonth><dealDay>9</dealDay><buildYear>2014</buildYear></item>
-</items><numOfRows>1000</numOfRows><pageNo>1</pageNo><totalCount>3</totalCount></body></response>"""
+<item><aptNm>마포 래미안푸르지오</aptNm><umdNm>아현동</umdNm><excluUseAr>84.97</excluUseAr><dealAmount>120,000</dealAmount>
+<dealYear>2026</dealYear><dealMonth>11</dealMonth><dealDay>20</dealDay><buildYear>2014</buildYear><dealingGbn>직거래</dealingGbn></item>
+</items><numOfRows>1000</numOfRows><pageNo>1</pageNo><totalCount>4</totalCount></body></response>"""
 
 CFG = {"trade_months": 24, "rent_months": 12, "median_months": 6,
        "benchmarks": [{"label": "마포래미안푸르지오", "sgg": "11440", "umd": "아현동", "match": ["마포래미안푸르지오"], "area": 84}]}
@@ -23,19 +25,21 @@ CFG = {"trade_months": 24, "rent_months": 12, "median_months": 6,
 
 def test_parse_and_aggregate():
     items, total = ac.parse_items(TRADE_XML)
-    assert total == 3
+    assert total == 4
     trades = [ac.parse_trade(i, "11440") for i in items]
     assert trades[1]["cancel"] and not trades[0]["cancel"]
+    assert trades[3]["direct"] and not trades[0]["direct"]
     rents = [{"sgg": "11440", "umd": "아현동", "name": "마포 래미안푸르지오", "area": 84.9, "deposit": 100000, "monthly": 0, "date": "2026-11-01"},
              {"sgg": "11440", "umd": "아현동", "name": "마포 래미안푸르지오", "area": 84.9, "deposit": 50000, "monthly": 200, "date": "2026-11-01"}]
     agg = ac.aggregate(trades, rents, "2026-12", CFG, ["11440"])
     (c,) = agg["complexes"]
     (s,) = c["sizes"]
-    assert s["area"] == 84 and s["med"] == 200000 and s["n6"] == 1 and s["n24"] == 2  # 해제 거래 제외
+    assert s["area"] == 84 and s["med"] == 200000 and s["n6"] == 1 and s["n24"] == 2  # 해제·직거래 제외
+    assert c["recent"][0] == ["2026-11-20", 84, None, 120000, 1]                      # 직거래는 표시만
     assert s["jeonse"] == 100000 and s["jn"] == 1                                     # 월세 제외
     assert agg["benchmarks"] == {"마포래미안푸르지오": c["id"]}
     r = agg["regions"][0]
-    assert r["newhigh_ratio"] == 1.0 and r["cancel_ratio"] == 0.5
+    assert r["newhigh_ratio"] == 1.0 and r["cancel_ratio"] == 0.333  # 직거래도 거래량에는 센다
     assert len(s["m"]) == 24 and s["m"][-3] == 200000
 
 
@@ -66,3 +70,15 @@ def test_map_regions_and_trends():
     assert gangnam["ppp6"] == round(300000 / 84.9 * ac.PYEONG)
     assert gangnam["ppp_yoy"] == round(gangnam["ppp6"] / round(250000 / 84.9 * ac.PYEONG) - 1, 3)
     assert gangnam["monthly"][-2]["ppp"] == gangnam["ppp6"]
+
+
+def test_merge_split_complex():
+    t = lambda name, price, d: {"sgg": "11440", "umd": "아현동", "name": name, "area": 84.9, "price": price,
+                                "date": d, "built": 2014, "floor": 5, "cancel": False, "direct": False}
+    trades = [t("마포래미안푸르지오1단지", 250000, "2026-11-02"), t("마포래미안푸르지오3단지", 240000, "2026-11-10"),
+              t("마포래미안푸르지오4단지", 260000, "2026-11-20")]
+    cfg = dict(CFG, merge=[{"sgg": "11440", "umd": "아현동", "pattern": r"^마포래미안푸르지오\s*\d+단지$", "name": "마포래미안푸르지오"}])
+    agg = ac.aggregate(trades, [], "2026-12", cfg, ["11440"])
+    (c,) = agg["complexes"]
+    assert c["name"] == "마포래미안푸르지오" and c["sizes"][0]["n6"] == 3 and c["sizes"][0]["med"] == 250000
+    assert agg["benchmarks"] == {"마포래미안푸르지오": c["id"]}

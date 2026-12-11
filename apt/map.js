@@ -377,10 +377,10 @@
     var rec = (c.recent || []).filter(function (t) { return t[1] === z.area; });
     if (!rec.length) rec = c.recent || [];
     if (rec.length) {
-      p.appendChild(h("p", { class: "apt-m-sub", text: "최근 실거래(해제 제외)" }));
+      p.appendChild(h("p", { class: "apt-m-sub", text: "최근 실거래(해제 제외, 직거래는 시세 계산에서 뺌)" }));
       var tb = h("table", { class: "ru-table apt-m-table" }, [h("thead", null, [h("tr", null, ["계약일", "전용", "층", "거래가"].map(function (t) { return h("th", { scope: "col", class: t === "거래가" ? "num" : null, text: t }); }))])]);
       var body = h("tbody");
-      rec.forEach(function (t) { body.appendChild(h("tr", null, [h("td", { text: t[0] }), h("td", { text: t[1] + "㎡" }), h("td", { text: t[2] === null || t[2] === undefined ? "–" : t[2] + "층" }), h("td", { class: "num", text: won(t[3]) })])); });
+      rec.forEach(function (t) { body.appendChild(h("tr", null, [h("td", { text: t[0] }), h("td", { text: t[1] + "㎡" }), h("td", { text: t[2] === null || t[2] === undefined ? "–" : t[2] + "층" }), h("td", { class: "num" }, [won(t[3]), t[4] ? h("span", { class: "ru-tag", text: "직거래" }) : null])])); });
       tb.appendChild(body);
       p.appendChild(h("div", { class: "ru-table-wrap" }, [tb]));
     }

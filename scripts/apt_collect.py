@@ -38,6 +38,7 @@ ALIASES = {
     "aptNm": ["aptNm", "아파트"], "umdNm": ["umdNm", "법정동"], "excluUseAr": ["excluUseAr", "전용면적"],
     "dealAmount": ["dealAmount", "거래금액"], "dealYear": ["dealYear", "년"], "dealMonth": ["dealMonth", "월"],
     "dealDay": ["dealDay", "일"], "buildYear": ["buildYear", "건축년도"], "cdealType": ["cdealType", "해제여부"],
+    "dealingGbn": ["dealingGbn", "거래유형"],
     "deposit": ["deposit", "보증금액"], "monthlyRent": ["monthlyRent", "월세금액"], "floor": ["floor", "층"],
 }
 
@@ -91,7 +92,9 @@ def parse_trade(item: ET.Element, sgg: str) -> dict | None:
     return {"sgg": sgg, "umd": get(item, "umdNm"), "name": get(item, "aptNm"), "area": float(area),
             "price": price, "date": f"{y:04d}-{m:02d}-{d:02d}", "built": to_int(get(item, "buildYear")),
             "floor": to_int(get(item, "floor")),
-            "cancel": get(item, "cdealType").upper() in {"O", "Y"}}
+            "cancel": get(item, "cdealType").upper() in {"O", "Y"},
+            # 직거래(중개 없이 당사자끼리)는 가족 간 거래 등 시세와 먼 값이 섞여 시세 계산에서 뺀다.
+            "direct": get(item, "dealingGbn").strip() == "직거래"}
 
 
 def parse_rent(item: ET.Element, sgg: str) -> dict | None:
@@ -170,6 +173,19 @@ def aggregate(trades: list[dict], rents: list[dict], end_ym: str, cfg: dict, reg
     prev12 = set(months_back(ym_add(end_ym, -12), 12))
     all_months = months_back(end_ym, cfg.get("trade_months", 24))
 
+    # 실거래에서 1·2·3단지로 나뉘어 신고되는 한 단지를 하나로 합친다(config.json "merge").
+    merges = [(m["sgg"], m.get("umd"), re.compile(m["pattern"]), m["name"]) for m in cfg.get("merge", [])]
+
+    def merged(t: dict) -> dict:
+        for sgg, umd, pat, name in merges:
+            if t["sgg"] == sgg and (not umd or t["umd"] == umd) and pat.search(t["name"]):
+                return dict(t, name=name)
+        return t
+
+    if merges:
+        trades = [merged(t) for t in trades]
+        rents = [merged(r) for r in rents]
+
     # complexes
     cx: dict[str, dict] = {}
     by_size: dict[tuple[str, int], list[dict]] = {}
@@ -189,7 +205,8 @@ def aggregate(trades: list[dict], rents: list[dict], end_ym: str, cfg: dict, reg
 
     newhigh = {code: [0, 0] for code in region_codes}  # [신고가 건수, 최근 거래 건수]
     for (k, area), ts in by_size.items():
-        live = sorted((t for t in ts if not t["cancel"]), key=lambda t: t["date"])
+        shown = sorted((t for t in ts if not t["cancel"]), key=lambda t: t["date"])
+        live = [t for t in shown if not t.get("direct")]  # 시세·추이는 중개거래만
         rec = [t["price"] for t in live if t["date"][:7] in recent]
         high = 0
         for t in live:
@@ -202,7 +219,7 @@ def aggregate(trades: list[dict], rents: list[dict], end_ym: str, cfg: dict, reg
         jeonse = rent_by.get((k, area), [])
         monthly = [median([t["price"] for t in live if t["date"][:7] == ym]) for ym in all_months]
         counts = [sum(t["date"][:7] == ym for t in live) for ym in all_months]
-        cx[k].setdefault("recent", []).extend(live[-5:])
+        cx[k].setdefault("recent", []).extend(shown[-5:])
         cx[k].setdefault("sizes", []).append({
             "area": area, "med": median(rec), "n6": len(rec), "n24": len(live),
             "max24": max((t["price"] for t in live), default=None),
@@ -213,7 +230,7 @@ def aggregate(trades: list[dict], rents: list[dict], end_ym: str, cfg: dict, reg
     for c in cx.values():
         c["sizes"].sort(key=lambda s: s["area"])
         rec = sorted(c.pop("recent", []), key=lambda t: t["date"])[-5:]
-        c["recent"] = [[t["date"], int(t["area"]), t.get("floor"), t["price"]] for t in reversed(rec)]
+        c["recent"] = [[t["date"], int(t["area"]), t.get("floor"), t["price"]] + ([1] if t.get("direct") else []) for t in reversed(rec)]
         if any(s["n24"] for s in c["sizes"]):
             complexes.append(c)
     complexes.sort(key=lambda c: (c["sgg"], c["umd"], c["name"]))
@@ -225,15 +242,15 @@ def aggregate(trades: list[dict], rents: list[dict], end_ym: str, cfg: dict, reg
         monthly = []
         for ym in months_back(end_ym, cfg.get("trade_months", 24)):
             ms = [t for t in rt if t["date"][:7] == ym]
-            live = [ppp(t) for t in ms if not t["cancel"]]
-            monthly.append({"ym": ym, "n": len(live), "cancel": sum(t["cancel"] for t in ms),
+            live = [ppp(t) for t in ms if not t["cancel"] and not t.get("direct")]
+            monthly.append({"ym": ym, "n": sum(not t["cancel"] for t in ms), "cancel": sum(t["cancel"] for t in ms),
                             "ppp": median([round(v) for v in live])})
         n12 = sum(m["n"] for m in monthly if m["ym"] in last12)
         p12 = sum(m["n"] for m in monthly if m["ym"] in prev12)
         c12 = sum(m["cancel"] for m in monthly if m["ym"] in last12)
         nh, nr = newhigh.get(code, [0, 0])
-        rec_ppp = [round(ppp(t)) for t in rt if not t["cancel"] and t["date"][:7] in recent]
-        old_ppp = [round(ppp(t)) for t in rt if not t["cancel"] and t["date"][:7] in set(months_back(ym_add(end_ym, -12), med_n))]
+        rec_ppp = [round(ppp(t)) for t in rt if not t["cancel"] and not t.get("direct") and t["date"][:7] in recent]
+        old_ppp = [round(ppp(t)) for t in rt if not t["cancel"] and not t.get("direct") and t["date"][:7] in set(months_back(ym_add(end_ym, -12), med_n))]
         p6, p6_old = median(rec_ppp), median(old_ppp)
         regions.append({"code": code, "monthly": monthly, "n12": n12, "prev12": p12,
                         "ppp6": p6, "ppp_yoy": round(p6 / p6_old - 1, 3) if p6 and p6_old else None,
