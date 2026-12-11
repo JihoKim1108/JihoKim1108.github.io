@@ -1,8 +1,10 @@
-/* 전국 급지 지도. Leaflet(배경 타일 없음) + 통계청 SGIS 행정경계(admdongkor 가공본).
+/* 수도권 급지 지도. Leaflet(배경 타일 없음) + 통계청 SGIS 행정경계(admdongkor 가공본).
    app.js가 데이터를 다 불러오면 보내는 "apt:data" 이벤트를 받아 그린다. 값은 전부 textContent로 넣는다. */
 (function () {
   "use strict";
   var GEO = "/apt/data/geo/";
+  // 수도권 본토 범위(서해 섬은 빼고 맞춘다).
+  var CAPITAL = [[36.9, 126.35], [38.3, 127.85]];
   var C = window.AptCalc;
   var M = { S: null, map: null, sgg: null, dong: null, cx: null, labels: null, metric: "grade", region: {}, sel: null, geo: {} };
 
@@ -117,8 +119,8 @@
   function build() {
     var L = window.L, el = $("apt-map");
     if (!L || !el) { if (el) el.textContent = "지도 라이브러리를 불러오지 못했다."; return; }
-    M.map = L.map(el, { zoomSnap: 0.5, minZoom: 6, maxZoom: 15, maxBounds: [[32.5, 123.5], [39.5, 132.5]], attributionControl: true, preferCanvas: false, scrollWheelZoom: false })
-      .setView([36.3, 127.8], 7);
+    M.map = L.map(el, { zoomSnap: 0.5, minZoom: 8, maxZoom: 15, maxBounds: [[36.4, 125.4], [38.7, 128.4]], attributionControl: true, preferCanvas: false, scrollWheelZoom: false })
+      .fitBounds(CAPITAL, { padding: [8, 8] });
     // 페이지를 스크롤하다 지도에 걸리지 않게, 지도를 한 번 누른 뒤에만 휠 확대를 켠다.
     M.map.on("click focus", function () { M.map.scrollWheelZoom.enable(); });
     M.map.on("mouseout blur", function () { M.map.scrollWheelZoom.disable(); });
@@ -210,10 +212,9 @@
 
   /* ── 컨트롤 ─────────────────────────────────────────── */
   var VIEWS = {
-    all: { bounds: [[33.1, 125.0], [38.6, 130.0]] },
+    all: { bounds: CAPITAL },
     seoul: { codes: function () { return Object.keys(M.region).filter(function (c) { return c.indexOf("11") === 0; }); } },
-    south: { codes: function () { return ["41135", "41131", "41290", "41450", "41463", "41465", "41117", "41173", "11650", "11680"]; } },
-    metro: { codes: function () { return ["26350", "26500", "27260", "30200", "36110"]; } }
+    south: { codes: function () { return ["41135", "41131", "41290", "41450", "41463", "41465", "41117", "41173", "11650", "11680"]; } }
   };
   function fitCodes(codes) {
     var b = null;

@@ -65,6 +65,10 @@
       fetch(BASE + "grades.csv", { cache: "no-cache" }).then(function (r) { return r.text(); })])
       .then(function (res) {
         S.market = res[0]; S.policy = res[1]; S.config = res[2]; S.grades = parseGrades(res[3]);
+        // 지도와 지역 표는 수도권(서울 11, 인천 28, 경기 41)만 쓴다. 예전 데이터에 남은 지방 지역은 여기서 뺀다.
+        var cap = function (code) { return /^(11|28|41)/.test(String(code)); };
+        S.market.regions = (S.market.regions || []).filter(function (r) { return cap(r.code); });
+        S.market.complexes = (S.market.complexes || []).filter(function (c) { return cap(c.sgg); });
         (S.config.map_regions || []).concat(S.config.regions).forEach(function (r) { S.regionName[r.code] = r.name; });
         S.market.complexes.forEach(function (c) {
           c.grade = C.gradeOf(S.grades, c);
