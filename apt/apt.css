@@ -118,7 +118,7 @@ ul.apt-m-list { list-style: none; padding-left: 0; }
 .apt-m-sw-bar { background: var(--ru-chart-base); opacity: .55; height: 10px; }
 
 /* 지도 색: 1(진함)~6(옅음), x = 지표 없음. Leaflet 경로의 fill 속성보다 CSS가 우선한다. */
-.leaflet-container { font-family: var(--ru-font); background: var(--ru-surface-2); }
+.leaflet-container { font-family: var(--ru-font); background: var(--ru-surface-2); z-index: 0; isolation: isolate; }
 .apt-m-b1 { --mf: color-mix(in srgb, var(--ru-chart-1) 92%, var(--ru-surface)); }
 .apt-m-b2 { --mf: color-mix(in srgb, var(--ru-chart-1) 72%, var(--ru-surface)); }
 .apt-m-b3 { --mf: color-mix(in srgb, var(--ru-chart-1) 54%, var(--ru-surface)); }
