@@ -94,7 +94,7 @@ td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: now
 .watermark > span { transform: rotate(-24deg); white-space: nowrap; }
 svg.trend { width: 100%; height: auto; }
 svg .zero { stroke: var(--muted); stroke-dasharray: 4 4; } svg .line { fill: none; stroke: var(--accent); stroke-width: 2.5; }
-svg circle { fill: var(--accent); } svg text { fill: var(--fg); font-size: 11px; } svg .svg-axis { fill: var(--muted); }
+main svg circle { fill: var(--accent); } main svg text { fill: var(--fg); font-size: 11px; } main svg .svg-axis { fill: var(--muted); }
 .map-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 10px; }
 .map-card { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
 .map-members { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
