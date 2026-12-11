@@ -17,4 +17,4 @@ npx mapshaper HangJeongDong_ver20261001.geojson -filter "['11','28','41'].indexO
 npx mapshaper HangJeongDong_ver20261001.geojson -filter "sido=='11' || ['41135','41131','41290','41450','41210','41463','41465','41117','41173','28185'].indexOf(sgg)>=0" -filter-fields adm_nm,adm_cd2,sgg -simplify 12% keep-shapes -clean -o dong.json format=geojson precision=0.0002
 ```
 
-`grades.csv`에 서울 밖 시군구의 동 급지를 넣으면 `dong.json`의 시군구 목록에도 넣어 다시 만든다.
+`config.json`의 `map_regions`에 경기·인천 시군구를 더하면 `dong.json`의 시군구 목록에도 넣어 다시 만든다.

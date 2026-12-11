@@ -41,6 +41,8 @@ def test_parse_and_aggregate():
     r = agg["regions"][0]
     assert r["newhigh_ratio"] == 1.0 and r["cancel_ratio"] == 0.333  # 직거래도 거래량에는 센다
     assert len(s["m"]) == 24 and s["m"][-3] == 200000
+    (d,) = agg["dongs"]                                                                # 동 급지용 84㎡ 환산 중위가
+    assert d["umd"] == "아현동" and d["n"] == 1 and d["win"] == 12 and d["n6"] == 1
 
 
 def test_api_error_raises():

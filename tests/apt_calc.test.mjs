@@ -92,23 +92,40 @@ test("한계 시세 후보 거르기: 표본·단지 규모·지역 시세", () 
   assert.equal(C.candidateOk(cheap, cheap.sizes[0], { filter: false }), true);
 });
 
-test("실거래로 급지 추정: 급지 동의 평당가 관계에 맞춘다", () => {
-  const mk = (umd, ppp, i) => ({ id: "11111|" + umd + "|" + i, sgg: "11111", umd, name: umd + i,
-    sizes: [{ area: 84, med: Math.round(ppp * 84 / 3.3058), n6: 6, n24: 30, t: Array(24).fill(1) }] });
-  const grades = [
-    { sgg: "11111", umd: "가동", name: "", grade: 1.5 },
-    { sgg: "11111", umd: "나동", name: "", grade: 2.0 },
-    { sgg: "11111", umd: "다동", name: "", grade: 2.5 },
-    { sgg: "11111", umd: "라동", name: "", grade: 3.0 },
-    { sgg: "11111", umd: "마동", name: "", grade: 3.5 },
-  ];
-  const cx = [mk("가동", 12000, 1), mk("나동", 9000, 1), mk("다동", 7000, 1), mk("라동", 5500, 1), mk("마동", 4300, 1),
-    mk("새동", 8000, 1), mk("적은동", 8000, 1)];
-  cx[6].sizes[0].n6 = 2;
-  const e = C.estimateDongGrades(grades, cx, { minTrades24: 20 });
-  assert.ok(e["11111|새동"], "새동 추정");
-  assert.ok(e["11111|새동"].grade > 2.0 && e["11111|새동"].grade < 2.5, String(e["11111|새동"].grade));
-  assert.equal(e["11111|적은동"], undefined);      // 거래 5건 미만은 추정 안 함
-  assert.equal(e["11111|가동"], undefined);        // 급지표에 있는 동은 그대로
-  assert.equal(e["11111|새동"].near.length, 3);
+test("급지 식: 84㎡ 환산가 기준점과 보간", () => {
+  assert.equal(C.priceGrade(600000), 1);
+  assert.equal(C.priceGrade(900000), 1);      // 1.0 위는 자른다
+  assert.equal(C.priceGrade(300000), 2);
+  assert.equal(C.priceGrade(200000), 3);
+  assert.equal(C.priceGrade(100000), 4);
+  assert.equal(C.priceGrade(50000), 5);
+  assert.equal(C.priceGrade(30000), 5);       // 5.0 아래는 자른다
+  assert.equal(C.priceGrade(250000), 2.4);    // 25억
+  assert.equal(C.priceGrade(150000), 3.4);    // 15억
+  assert.equal(C.priceGrade(0), null);
+});
+
+test("동·구 급지 계산: 6개월 → 12개월 → 미정", () => {
+  const z = (med, n6, m, t) => ({ area: 84, med, n6, n24: 30, m, t });
+  const pad = (a) => Array(24 - a.length).fill(null).concat(a);
+  const market = {
+    regions: [{ code: "11111", ppp6: 10000 }],
+    complexes: [
+      { id: "a", sgg: "11111", umd: "가동", name: "A", sizes: [z(250000, 6, pad([250000]), pad([6])), { area: 30, med: 99999, n6: 9 }] },
+      { id: "b", sgg: "11111", umd: "나동", name: "B", sizes: [z(null, 0, pad([150000, null, 150000]), pad([3, 0, 3]))] },
+      { id: "c", sgg: "11111", umd: "다동", name: "C", sizes: [z(120000, 2, pad([120000]), pad([2]))] },
+    ],
+  };
+  const g = C.computeGrades(market);
+  const by = (u) => g.find((x) => x.umd === u);
+  assert.equal(by("가동").grade, 2.4); assert.equal(by("가동").win, 6); assert.equal(by("가동").n, 6);
+  assert.equal(by("나동").grade, 3.4); assert.equal(by("나동").win, 12);
+  assert.equal(by("다동"), undefined);
+  assert.equal(by("*").p84, Math.round(10000 * 84 / 3.3058));
+  // 수집기가 낸 동 집계가 있으면 그것을 쓴다
+  const g2 = C.computeGrades(Object.assign({}, market, { dongs: [{ sgg: "11111", umd: "라동", p84: 200000, n: 7, win: 6 }] }));
+  assert.equal(g2.find((x) => x.umd === "라동").grade, 3);
+  assert.equal(g2.find((x) => x.umd === "가동"), undefined);
+  assert.equal(C.gradeOf(g, { sgg: "11111", umd: "가동", name: "A" }), 2.4);
+  assert.equal(C.gradeOf(g, { sgg: "11111", umd: "다동", name: "C" }), null); // 거래 적은 동은 구 급지로 메우지 않는다
 });
