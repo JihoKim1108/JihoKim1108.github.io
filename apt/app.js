@@ -81,7 +81,8 @@
 
   function showMeta() {
     var m = S.market.meta, pill = $("apt-data-pill");
-    if (m.sample) { pill.textContent = "예시 데이터"; pill.setAttribute("data-state", "warn"); $("apt-sample").hidden = false; }
+    $("apt-sample").hidden = !m.sample;
+    if (m.sample) { pill.textContent = "예시 데이터"; pill.setAttribute("data-state", "warn"); }
     else { pill.textContent = "국토부 실거래"; pill.setAttribute("data-state", "ok"); }
     $("apt-data-when").textContent = "계약월 " + m.trade_from + " ~ " + m.end_ym + " · 갱신 " + m.generated_at.replace("T", " ").slice(0, 16);
     if (m.warnings && m.warnings.length) { $("apt-warn").hidden = false; $("apt-warn-text").textContent = m.warnings.join(" / "); }

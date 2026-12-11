@@ -15,7 +15,8 @@ APT_SOURCES = ("<p>국토교통부 아파트 매매·전월세 실거래가 공�
                "지도 라이브러리는 Leaflet(BSD-2)이다. 배경 지도 타일은 쓰지 않는다.</p>")
 APT_DISCLAIMER = ("<p>정보 제공용이며 투자 권유가 아니다. 시세는 실거래 중위값이라 실제 호가와 다를 수 있고, 대출·세금은 일반 규칙으로 계산한 "
                   "추정치다. 급지 등급은 직접 만든 초안이다. 실제 거래 전에는 은행·세무사·구청에 확인해야 한다.</p>")
-APT_GENERATED = "<p>정적 페이지. 실거래 데이터는 GitHub Actions가 매주 갱신한다(<code>apt/data/market.json</code>). 계산은 브라우저에서 한다.</p>"
+APT_GENERATED = ("<p>정적 페이지. 실거래 데이터는 GitHub Actions가 매주 갱신한다(<code>apt/data/market.json</code>). 수집을 켜기 전에는 예시 데이터가 들어 있다. "
+                 "계산은 브라우저에서 한다.</p>")
 
 
 def partial(name: str, **kw: str) -> str:
