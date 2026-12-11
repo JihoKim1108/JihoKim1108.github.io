@@ -1,4 +1,4 @@
-"""Header/footer DOM skeleton of a research-ui v1 page (RV-16).
+"""Header/footer DOM skeleton of a research-ui page (RV-16).
 
 skeleton(html) returns the shared shell as a list of (depth, tag, attrs): the whole site header
 (page-state attributes such as aria-current removed) and the footer frame down to its section
