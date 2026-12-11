@@ -166,6 +166,13 @@
     return Object.assign({}, u, { sellPrice: sellPrice, cash: u.cash || 0 });
   }
   function calcOpts(u) { return { moving: u.moving || 0, income: u.income || 0, otherDebtPay: u.otherDebtPay || 0, rate: u.rate || 4 }; }
+  /* 후보 거르기: 6개월 3건 이상, 단지 24개월 20건 이상, 지역 평당가의 60% 이상(calc.js candidateOk) */
+  function filterOpts() {
+    var rp = {};
+    (S.market.regions || []).forEach(function (r) { if (r.ppp6) rp[r.code] = r.ppp6; });
+    return { minN6: 3, minTrades24: 20, minPppRatio: 0.6, regionPpp: rp };
+  }
+  function medCell(z, price) { return [won(price), h("span", { class: "ru-muted ru-small", text: " · " + (z.n6 || 0) + "건" })]; }
 
   function kpi(label, value, src) {
     return h("div", { class: "ru-kpi" }, [h("span", { class: "ru-kpi-label", text: label }), h("span", { class: "ru-kpi-value", text: value }), src ? h("span", { class: "ru-kpi-src", text: src }) : null]);
@@ -203,7 +210,7 @@
     var price = u.tPrice || z.med;
     if (!price) { out.appendChild(h("p", { class: "ru-muted", text: "이 평형은 최근 6개월 거래가 없다. 호가를 넣어 달라." })); return null; }
     var t = { sgg: c.sgg, umd: c.umd, name: c.name, area: z.area, price: price, grade: c.grade, jeonse: z.jeonse, label: c.label };
-    var r = C.limitPrice(p, S.market.complexes, S.grades, t, Object.assign({ minArea: u.minArea || 0 }, calcOpts(u)));
+    var r = C.limitPrice(p, S.market.complexes, S.grades, t, Object.assign({ minArea: u.minArea || 0 }, calcOpts(u), filterOpts()));
 
     var k = h("div", { class: "ru-kpis", style: "--ru-kpi-n:3" });
     k.appendChild(kpi("이 집 필요 현금(실거주)", won(r.mine.cash), gradeText(c.grade) + " · " + won(price) + " · 대출 " + won(r.mine.loan)));
@@ -226,14 +233,14 @@
           h("td", { "data-label": "단지" }, [x.c.name + " ", h("span", { class: "ru-muted ru-small", text: x.c.place }), " ", lowTag(x.s)]),
           h("td", { "data-label": "급지" }, [chipGrade(x.grade)]),
           h("td", { class: "num", "data-label": "평형", text: x.s.area + "㎡" }),
-          h("td", { class: "num", "data-label": "6개월 중위", text: won(x.price) }),
+          h("td", { class: "num", "data-label": "6개월 중위" }, medCell(x.s, x.price)),
           h("td", { class: "num", "data-label": "필요 현금", text: won(x.cash) }),
           h("td", { class: "num", "data-label": "이 집 대비", text: signed(x.cash - r.mine.cash) }),
           h("td", { class: "num", "data-label": "갭 모드", text: x.gapCash === null ? "토허" : won(x.gapCash) }),
           h("td", { "data-label": "" }, [btn])]);
       });
       out.appendChild(table(["단지", "급지", "평형", "6개월 중위", "필요 현금", "이 집 대비", "갭 모드", ""], rows,
-        "상급지 후보 " + r.list.length + "개 중 필요 현금이 적은 10개. '이 집 대비'가 0 이하면 이 집과 같은 현금이나 더 적은 현금으로 살 수 있다."));
+        "상급지 후보 " + r.list.length + "개 중 필요 현금이 적은 10개. 6개월 거래 3건 이상, 24개월 거래 20건 이상인 단지만 넣고, 지역 평당가의 60%에 못 미치는 거래는 뺐다. '이 집 대비'가 0 이하면 이 집과 같은 현금이나 더 적은 현금으로 살 수 있다."));
     }
     return t;
   }
@@ -372,10 +379,10 @@
   }
 
   function renderReach(u, p, user, funds) {
-    var out = clear($("apt-reach-out")), opts = calcOpts(u), list = [];
+    var out = clear($("apt-reach-out")), opts = calcOpts(u), fo = filterOpts(), list = [];
     S.market.complexes.forEach(function (c) {
       c.sizes.forEach(function (z) {
-        if (!z.med || z.area < (u.minArea || 0)) return;
+        if (!z.med || z.area < (u.minArea || 0) || !C.candidateOk(c, z, fo)) return;
         var r = C.requiredCash(p, c.sgg, z.med, z.area, Object.assign({ mode: "live" }, opts));
         if (r.cash <= funds.total) list.push({ c: c, z: z, cash: r.cash });
       });
@@ -386,9 +393,9 @@
     out.appendChild(table(["단지", "급지", "평형", "6개월 중위", "필요 현금", "내 자금 대비"], list.slice(0, 20).map(function (x) {
       return h("tr", null, [h("td", { "data-label": "단지" }, [x.c.name + " ", h("span", { class: "ru-muted ru-small", text: x.c.place }), " ", lowTag(x.z)]),
         h("td", { "data-label": "급지" }, [chipGrade(x.c.grade)]), h("td", { class: "num", "data-label": "평형", text: x.z.area + "㎡" }),
-        h("td", { class: "num", "data-label": "6개월 중위", text: won(x.z.med) }), h("td", { class: "num", "data-label": "필요 현금", text: won(x.cash) }),
+        h("td", { class: "num", "data-label": "6개월 중위" }, medCell(x.z, x.z.med)), h("td", { class: "num", "data-label": "필요 현금", text: won(x.cash) }),
         h("td", { class: "num", "data-label": "내 자금 대비", text: "여유 " + won(funds.total - x.cash) })]);
-    }), "가능한 단지·평형 " + list.length + "개 중 급지가 높은 20개"));
+    }), "가능한 단지·평형 " + list.length + "개 중 급지가 높은 20개. 거래가 드문 단지와 지역 시세에서 크게 벗어난 거래는 뺐다."));
   }
 
   function renderScatter(u, my, target) {
