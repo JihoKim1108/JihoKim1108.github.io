@@ -1,0 +1,127 @@
+/* 급지 비교 페이지 전용. 색·간격은 research-ui 토큰만 쓴다. */
+.apt-form { display: grid; gap: var(--ru-s4); }
+@media (min-width: 900px) { .apt-form { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.apt-form-inline { grid-template-columns: 1fr; margin-bottom: var(--ru-s4); }
+@media (min-width: 720px) { .apt-form-inline { grid-template-columns: 2fr 1fr 1fr; } }
+.apt-fs { border: 1px solid var(--ru-border); border-radius: var(--ru-radius); background: var(--ru-surface); padding: var(--ru-s3) var(--ru-s4); margin: 0; min-width: 0; display: grid; gap: var(--ru-s2); }
+.apt-fs legend { font-weight: 700; font-size: var(--ru-fs-14); padding: 0 var(--ru-s1); }
+.apt-form label { display: grid; gap: 2px; font-size: var(--ru-fs-12); color: var(--ru-text-2); font-weight: 600; }
+.apt-form input:not([type=radio]):not([type=checkbox]), .apt-form select {
+  min-height: 40px; padding: 0 var(--ru-s3); border: 1px solid var(--ru-border); border-radius: var(--ru-radius-sm);
+  background: var(--ru-surface-2); color: var(--ru-text); font: 400 var(--ru-fs-16)/1.2 var(--ru-font); width: 100%; min-width: 0; }
+.apt-form label.apt-check, .apt-switch label, .apt-tabs label { display: inline-flex; align-items: center; gap: 6px; font-size: var(--ru-fs-14); color: var(--ru-text); min-height: 32px; }
+.apt-switch { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ru-s3); }
+.apt-switch-label { font-size: var(--ru-fs-12); color: var(--ru-text-2); font-weight: 600; }
+.apt-tabs { display: flex; flex-wrap: wrap; gap: var(--ru-s2); margin: 0 0 var(--ru-s4); }
+.apt-tabs label { border: 1px solid var(--ru-border); border-radius: 999px; padding: 0 var(--ru-s3); background: var(--ru-surface); cursor: pointer; }
+.apt-tabs label:has(input:checked) { border-color: var(--ru-accent); color: var(--ru-text); font-weight: 600; }
+.apt-signal { border-left: 4px solid var(--ru-border); padding: var(--ru-s2) var(--ru-s3); background: var(--ru-surface); border-radius: var(--ru-radius-sm); max-width: var(--ru-prose); }
+.apt-signal[data-on="1"] { border-left-color: var(--ru-stance-up); }
+.apt-signal[data-on="0"] { border-left-color: var(--ru-stance-down); }
+.apt-grade { display: inline-block; font-size: var(--ru-fs-12); font-weight: 700; padding: 0 8px; border-radius: 999px; border: 1px solid var(--ru-border); white-space: nowrap; }
+.apt-grade[data-g="1"], .apt-grade[data-g="2"] { color: var(--ru-stance-up); background: var(--ru-stance-up-bg); border-color: currentColor; }
+.apt-diff[data-pos="1"] { color: var(--ru-stance-up); font-weight: 600; }
+.apt-diff[data-pos="0"] { color: var(--ru-stance-down); font-weight: 600; }
+.apt-mini { min-height: 32px; padding: 0 var(--ru-s2); font-size: var(--ru-fs-12); }
+.apt-lines { list-style: none; padding: 0; margin: 0; }
+.apt-lines li { display: flex; justify-content: space-between; gap: var(--ru-s3); border-bottom: 1px solid var(--ru-border); padding: 4px 0; font-size: var(--ru-fs-14); }
+.apt-timeline { padding-left: 1.3em; }
+.apt-timeline time { font-variant-numeric: tabular-nums; font-weight: 600; }
+
+/* waterfall */
+.apt-wf { display: grid; gap: 6px; font-size: var(--ru-fs-12); }
+.apt-wf-row { display: grid; grid-template-columns: 6.5em 1fr 7.5em; gap: var(--ru-s2); align-items: center; }
+.apt-wf-label { color: var(--ru-text-2); }
+.apt-wf-track { display: block; height: 14px; background: var(--ru-surface-2); border-radius: 3px; overflow: hidden; }
+.apt-wf-bar { display: block; height: 100%; border-radius: 3px; background: var(--ru-chart-base); }
+.apt-wf-bar[data-k="neg"] { background: var(--ru-stance-up); }
+.apt-wf-bar[data-k="total"] { background: var(--ru-chart-2); }
+.apt-wf-bar[data-k="funds"] { background: var(--ru-chart-1); }
+.apt-wf-val { text-align: right; }
+
+/* charts */
+.apt-chart { width: 100%; height: auto; display: block; }
+.apt-grid { stroke: var(--ru-grid); stroke-width: 1; }
+.apt-zero { stroke: var(--ru-text-2); stroke-width: 1; stroke-dasharray: 3 3; }
+.apt-axis { fill: var(--ru-text-2); font-size: 11px; font-family: var(--ru-font); }
+.apt-line { fill: none; stroke-width: 2; }
+.apt-c0 { --c: var(--ru-chart-1); } .apt-c1 { --c: var(--ru-chart-2); } .apt-c2 { --c: var(--ru-stance-up); }
+.apt-c3 { --c: var(--ru-up); } .apt-c4 { --c: var(--ru-stance-neutral); }
+.apt-line.apt-c0, .apt-line.apt-c1, .apt-line.apt-c2, .apt-line.apt-c3, .apt-line.apt-c4 { stroke: var(--c); }
+.apt-dot { fill: var(--c); }
+.apt-c4.apt-line { stroke-dasharray: 5 3; }
+.apt-legend { list-style: none; display: flex; flex-wrap: wrap; gap: var(--ru-s2) var(--ru-s4); padding: 0; margin: var(--ru-s2) 0 0; font-size: var(--ru-fs-12); color: var(--ru-text-2); }
+.apt-legend li { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
+.apt-sw { display: inline-block; width: 14px; height: 4px; border-radius: 2px; background: var(--c, var(--ru-chart-base)); }
+.apt-pt { fill: var(--ru-chart-base); fill-opacity: .45; stroke: var(--ru-chart-base); stroke-width: 1; }
+.apt-pt-bench { fill: var(--ru-chart-2); fill-opacity: .85; stroke: var(--ru-chart-2); }
+.apt-pt-mine { fill: var(--ru-chart-1); fill-opacity: .9; stroke: var(--ru-text); stroke-width: 2; }
+.apt-pt-target { fill: var(--ru-stance-up); fill-opacity: .9; stroke: var(--ru-text); stroke-width: 2; }
+.apt-sw-bench { height: 10px; width: 10px; border-radius: 50%; background: var(--ru-chart-2); }
+.apt-sw-mine { height: 10px; width: 10px; border-radius: 50%; background: var(--ru-chart-1); }
+.apt-sw-target { height: 10px; width: 10px; border-radius: 50%; background: var(--ru-stance-up); }
+.apt-pt-label { fill: var(--ru-text); font-size: 11px; font-family: var(--ru-font); }
+.apt-spark rect { fill: var(--ru-chart-1); }
+
+/* 전국 지도 */
+.apt-m-controls { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--ru-s2) var(--ru-s4); align-items: center; margin-bottom: var(--ru-s3); }
+.apt-m-controls .apt-tabs { margin: 0; }
+.apt-m-views { display: flex; flex-wrap: wrap; gap: var(--ru-s2); align-items: center; }
+.apt-m-pick { min-height: 32px; padding: 0 var(--ru-s2); border: 1px solid var(--ru-border); border-radius: var(--ru-radius-sm); background: var(--ru-surface-2); color: var(--ru-text); font: 400 var(--ru-fs-14)/1.2 var(--ru-font); max-width: 12em; }
+.apt-m-wrap { display: grid; gap: var(--ru-s4); }
+@media (min-width: 1000px) { .apt-m-wrap { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: start; } }
+.apt-m-mapbox { min-width: 0; }
+#apt-map { height: clamp(380px, 62vh, 620px); border: 1px solid var(--ru-border); border-radius: var(--ru-radius); background: var(--ru-surface-2); }
+#apt-map:focus-visible { outline: 2px solid var(--ru-focus); outline-offset: 2px; }
+.apt-m-legend { display: flex; flex-wrap: wrap; gap: 4px var(--ru-s3); margin-top: var(--ru-s2); font-size: var(--ru-fs-12); color: var(--ru-text-2); align-items: center; }
+.apt-m-legend-title { font-weight: 700; color: var(--ru-text); }
+.apt-m-key { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.apt-m-sw { display: inline-block; width: 14px; height: 10px; border-radius: 2px; border: 1px solid var(--ru-border); }
+.apt-m-panel { border: 1px solid var(--ru-border); border-radius: var(--ru-radius); background: var(--ru-surface); padding: var(--ru-s3) var(--ru-s4); min-width: 0; }
+@media (min-width: 1000px) { .apt-m-panel { max-height: clamp(380px, 62vh, 620px); overflow-y: auto; } }
+.apt-m-h { margin: 0 0 var(--ru-s1); font-size: var(--ru-fs-18); display: flex; flex-wrap: wrap; gap: var(--ru-s2); align-items: center; }
+.apt-m-sub { margin: var(--ru-s3) 0 var(--ru-s1); font-size: var(--ru-fs-12); font-weight: 700; color: var(--ru-text-2); }
+.apt-m-note { margin: var(--ru-s3) 0 0; font-size: var(--ru-fs-12); color: var(--ru-text-2); }
+.apt-m-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ru-s2); margin: var(--ru-s3) 0; }
+@media (max-width: 480px) { .apt-m-stats { grid-template-columns: 1fr; } }
+.apt-m-stat { display: grid; gap: 1px; padding: var(--ru-s2); background: var(--ru-surface-2); border-radius: var(--ru-radius-sm); min-width: 0; }
+.apt-m-stat-l, .apt-m-stat-s { font-size: var(--ru-fs-12); color: var(--ru-text-2); }
+.apt-m-stat strong { font-size: var(--ru-fs-16); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.apt-m-list { margin: 0; padding-left: 1.4em; display: grid; gap: 2px; font-size: var(--ru-fs-14); }
+ul.apt-m-list { list-style: none; padding-left: 0; }
+.apt-m-list li { display: flex; justify-content: space-between; gap: var(--ru-s3); align-items: center; border-bottom: 1px solid var(--ru-border); }
+.apt-m-list li span { color: var(--ru-text-2); font-size: var(--ru-fs-12); white-space: nowrap; }
+.apt-m-link { background: none; border: 0; padding: 6px 0; min-height: 32px; color: var(--ru-accent); font: 600 var(--ru-fs-14)/1.3 var(--ru-font); cursor: pointer; text-align: left; }
+.apt-m-link:hover { text-decoration: underline; }
+.apt-m-link:focus-visible, .apt-m-chip:focus-visible { outline: 2px solid var(--ru-focus); outline-offset: 2px; }
+.apt-m-tabs { margin: var(--ru-s2) 0 0; }
+.apt-m-chip { border: 1px solid var(--ru-border); border-radius: 999px; padding: 0 var(--ru-s3); min-height: 32px; background: var(--ru-surface); color: var(--ru-text); font: 400 var(--ru-fs-14)/1 var(--ru-font); cursor: pointer; }
+.apt-m-chip-on { border-color: var(--ru-accent); font-weight: 700; }
+.apt-m-table { font-size: var(--ru-fs-12); }
+.apt-m-actions { margin-top: var(--ru-s3); }
+.apt-m-bar { fill: var(--ru-chart-base); fill-opacity: .55; }
+.apt-m-sw-bar { background: var(--ru-chart-base); opacity: .55; height: 10px; }
+
+/* 지도 색: 1(진함)~6(옅음), x = 지표 없음. Leaflet 경로의 fill 속성보다 CSS가 우선한다. */
+.leaflet-container { font-family: var(--ru-font); background: var(--ru-surface-2); }
+.apt-m-b1 { --mf: color-mix(in srgb, var(--ru-chart-1) 92%, var(--ru-surface)); }
+.apt-m-b2 { --mf: color-mix(in srgb, var(--ru-chart-1) 72%, var(--ru-surface)); }
+.apt-m-b3 { --mf: color-mix(in srgb, var(--ru-chart-1) 54%, var(--ru-surface)); }
+.apt-m-b4 { --mf: color-mix(in srgb, var(--ru-chart-1) 38%, var(--ru-surface)); }
+.apt-m-b5 { --mf: color-mix(in srgb, var(--ru-chart-1) 24%, var(--ru-surface)); }
+.apt-m-b6 { --mf: color-mix(in srgb, var(--ru-chart-1) 12%, var(--ru-surface)); }
+.apt-m-bx { --mf: var(--ru-surface); }
+.apt-m-sw { background: var(--mf); }
+path.apt-m-sgg, path.apt-m-dong { fill: var(--mf); stroke: var(--ru-border); }
+path.apt-m-sgg:hover, path.apt-m-dong:hover { stroke: var(--ru-text); stroke-width: 1.5; }
+path.apt-m-on { stroke: var(--ru-text); stroke-width: 2.5; }
+path.apt-m-sido { stroke: var(--ru-text-2); fill: none; pointer-events: none; }
+path.apt-m-cx { fill: var(--mf); stroke: var(--ru-text); }
+path.apt-m-bench { stroke: var(--ru-chart-2); }
+.leaflet-tooltip.apt-m-tip { background: var(--ru-surface); color: var(--ru-text); border: 1px solid var(--ru-border); box-shadow: none; font-size: var(--ru-fs-12); }
+.leaflet-tooltip.apt-m-tip::before { display: none; }
+.apt-m-label { pointer-events: none; }
+.apt-m-label span { position: absolute; transform: translate(-50%, -50%); color: var(--ru-text); font-size: 11px; font-weight: 600; white-space: nowrap; text-shadow: 0 0 3px var(--ru-surface), 0 0 3px var(--ru-surface); }
+.leaflet-control-attribution { background: color-mix(in srgb, var(--ru-surface) 85%, transparent) !important; color: var(--ru-text-2); font-size: 10px; }
+.leaflet-control-attribution a { color: var(--ru-text-2); }
+.leaflet-bar a { background: var(--ru-surface); color: var(--ru-text); border-bottom-color: var(--ru-border); }

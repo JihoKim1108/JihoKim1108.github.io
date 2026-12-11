@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>아파트 급지 비교 · 한계 시세와 갈아타기</title>
+<meta name="description" content="국토교통부 실거래로 단지 시세·거래량·전세가율을 보고, 필요 현금 기준 한계 시세와 2년 실거주 갈아타기 시나리오를 계산한다.">
+{{HEAD}}
+<link rel="stylesheet" href="/apt/vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="/apt/apt.css">
+<script src="/apt/calc.js" defer></script>
+<script src="/apt/app.js" defer></script>
+<script src="/apt/vendor/leaflet/leaflet.js" defer></script>
+<script src="/apt/map.js" defer></script>
+</head>
+<body>
+{{SITE_HEADER}}
+<main id="main" class="ru-wrap">
+  <section class="ru-report-head" aria-labelledby="apt-title">
+    <p class="ru-eyebrow">부동산 · 급지 비교</p>
+    <h1 class="ru-title" id="apt-title">이 돈이면 상급지로 갈 수 있을까</h1>
+    <p class="ru-lede">주변 상급지 시세가 한 집의 한계 시세를 정한다는 가정으로, 같은 현금으로 평수를 줄여서라도 상급지로 갈 수 있는지 계산한다. 시세는 국토교통부 실거래 최근 6개월 중위값이다.</p>
+    <div class="ru-meta" id="apt-meta"><span class="ru-pill" id="apt-data-pill">데이터 불러오는 중</span><span id="apt-data-when"></span></div>
+  </section>
+
+  <div class="ru-limits" id="apt-sample" hidden><strong>예시 데이터</strong> 지금 보이는 시세는 화면을 확인하려고 만든 가짜 숫자다. 실제 시세가 아니다. 실거래 수집이 켜지면 이 알림이 사라진다.</div>
+  <div class="ru-limits" id="apt-warn" hidden><strong>데이터 경고</strong> <span id="apt-warn-text"></span></div>
+  <noscript><p class="ru-notice">이 페이지의 계산은 자바스크립트가 필요하다.</p></noscript>
+
+  <section class="ru-section" id="nation" aria-labelledby="nation-title">
+    <h2 class="ru-h2" id="nation-title">전국 급지 지도</h2>
+    <p class="ru-section-lead">주요 급지 시군구를 지표별 색으로 칠했다. 지역을 누르면 평당가와 거래량의 월별 추이가, 확대해서 단지 점을 누르면 그 단지의 실거래 추이와 최근 거래가 나온다.</p>
+    <div class="apt-m-controls">
+      <div class="apt-tabs" role="radiogroup" aria-label="지도 색 기준">
+        <label><input type="radio" name="mapMetric" value="grade" checked> 급지</label>
+        <label><input type="radio" name="mapMetric" value="ppp"> 평당가</label>
+        <label><input type="radio" name="mapMetric" value="pppy"> 평당가 1년 변화</label>
+        <label><input type="radio" name="mapMetric" value="voly"> 거래량 1년 변화</label>
+      </div>
+      <div class="apt-m-views">
+        <button type="button" class="ru-btn apt-mini" data-map-view="all">전국</button>
+        <button type="button" class="ru-btn apt-mini" data-map-view="seoul">서울</button>
+        <button type="button" class="ru-btn apt-mini" data-map-view="south">강남·분당·수지</button>
+        <button type="button" class="ru-btn apt-mini" data-map-view="metro">지방 광역시·세종</button>
+        <select class="apt-m-pick" id="apt-map-region" aria-label="지역 고르기"></select>
+      </div>
+    </div>
+    <div class="apt-m-wrap">
+      <div class="apt-m-mapbox"><div id="apt-map" role="region" aria-label="전국 급지 지도"></div><div class="apt-m-legend" id="apt-map-legend"></div></div>
+      <aside class="apt-m-panel" id="apt-map-panel" aria-live="polite"></aside>
+    </div>
+  </section>
+
+  <section class="ru-section" id="me" aria-labelledby="me-title">
+    <h2 class="ru-h2" id="me-title">내 조건</h2>
+    <p class="ru-section-lead">입력값은 이 브라우저에만 저장되고 어디로도 보내지 않는다. 금액은 만원 단위다.</p>
+    <form class="apt-form" id="apt-form" autocomplete="off">
+      <fieldset class="apt-fs">
+        <legend>지금 집</legend>
+        <label>단지 <input name="myComplex" list="apt-complex-list" placeholder="단지명으로 찾기 (목록에 없으면 비워 두기)"></label>
+        <label>전용면적(㎡) <input name="myArea" type="number" min="10" step="1" inputmode="numeric"></label>
+        <label>매도 예상가 <input name="sellPrice" type="number" min="0" step="100" inputmode="numeric"></label>
+        <label>기존 대출 잔액 <input name="existingLoan" type="number" min="0" step="100" inputmode="numeric"></label>
+        <label>세 줄 때 전세보증금 <input name="myJeonse" type="number" min="0" step="100" inputmode="numeric"></label>
+        <label>양도세 추정 <input name="capGainsTax" type="number" min="0" step="100" inputmode="numeric"></label>
+        <label class="apt-check"><input name="myHasTenant" type="checkbox"> 지금 세입자가 있음</label>
+      </fieldset>
+      <fieldset class="apt-fs">
+        <legend>자금과 대출</legend>
+        <label>보유 현금 <input name="cash" type="number" min="0" step="100" inputmode="numeric"></label>
+        <label>연소득(부부 합산) <input name="income" type="number" min="0" step="100" inputmode="numeric"></label>
+        <label>다른 대출 연 원리금 <input name="otherDebtPay" type="number" min="0" step="10" inputmode="numeric"></label>
+        <label>주담대 금리(%) <input name="rate" type="number" min="0" step="0.1" inputmode="decimal"></label>
+        <label>이사·인테리어 비용 <input name="moving" type="number" min="0" step="10" inputmode="numeric"></label>
+      </fieldset>
+      <fieldset class="apt-fs">
+        <legend>기준</legend>
+        <label>최소 수용 평형(㎡) <input name="minArea" type="number" min="0" step="1" inputmode="numeric"></label>
+        <label>매도 잔금일 <input name="sellClose" type="date"></label>
+        <label>매수 잔금일 <input name="buyClose" type="date"></label>
+        <div class="apt-switch" role="radiogroup" aria-label="토지거래허가구역">
+          <span class="apt-switch-label">토허 재지정</span>
+          <label><input type="radio" name="toheo" value="keep" checked> 유지</label>
+          <label><input type="radio" name="toheo" value="off"> 해제 가정</label>
+        </div>
+      </fieldset>
+    </form>
+    <datalist id="apt-complex-list"></datalist>
+    <div class="ru-kpis" id="apt-kpis" style="--ru-kpi-n:3"></div>
+  </section>
+
+  <section class="ru-section" id="limit" aria-labelledby="limit-title">
+    <h2 class="ru-h2" id="limit-title">한계 시세</h2>
+    <p class="ru-section-lead">비교할 집의 단지·평형·호가를 넣으면, 그보다 급지가 높은 단지 중 최소 수용 평형 이상에서 가장 싼 곳을 찾는다. 총액과 필요 현금을 나란히 본다.</p>
+    <form class="apt-form apt-form-inline" id="apt-target" autocomplete="off">
+      <label>단지 <input name="tComplex" list="apt-complex-list" placeholder="단지명으로 찾기"></label>
+      <label>전용면적(㎡) <select name="tArea"></select></label>
+      <label>호가 <input name="tPrice" type="number" min="0" step="100" inputmode="numeric" placeholder="비우면 6개월 중위값"></label>
+    </form>
+    <div id="apt-limit-out" aria-live="polite"></div>
+  </section>
+
+  <section class="ru-section" id="bench" aria-labelledby="bench-title">
+    <h2 class="ru-h2" id="bench-title">기준 단지 5곳과의 거리</h2>
+    <p class="ru-section-lead">똘똘한 한채 기준 단지의 시세와, 내 자금으로 실거주 매수할 때 모자라는 현금이다. 그래프는 기준 단지 시세에서 지금 집 시세를 뺀 차이의 월별 추이다.</p>
+    <div id="apt-bench-out"></div>
+    <div id="apt-bench-chart"></div>
+  </section>
+
+  <section class="ru-section" id="scenario" aria-labelledby="sc-title">
+    <h2 class="ru-h2" id="sc-title">2년 실거주 갈아타기 시나리오</h2>
+    <p class="ru-section-lead">토지거래허가구역 아파트는 허가 뒤 2년 동안 직접 살아야 한다. 갈아타는 순서에 따라 필요 현금과 위험이 달라진다. 대상 집은 위 한계 시세에서 고른 집이다.</p>
+    <div class="apt-tabs" role="radiogroup" aria-label="갈아타는 순서">
+      <label><input type="radio" name="order" value="sell_first" checked> 먼저 팔고 사기</label>
+      <label><input type="radio" name="order" value="buy_first"> 먼저 사고 팔기</label>
+      <label><input type="radio" name="order" value="rent_out"> 지금 집은 세 주고 이사</label>
+    </div>
+    <div id="apt-sc-out" aria-live="polite"></div>
+  </section>
+
+  <section class="ru-section" id="reach" aria-labelledby="reach-title">
+    <h2 class="ru-h2" id="reach-title">내 자금으로 실거주 매수가 가능한 곳</h2>
+    <p class="ru-section-lead">먼저 팔고 사는 순서로 계산한 내 자금 안에서, 최소 수용 평형 이상인 단지를 급지가 높은 순서로 보여준다.</p>
+    <div id="apt-reach-out"></div>
+  </section>
+
+  <section class="ru-section" id="map" aria-labelledby="map-title">
+    <h2 class="ru-h2" id="map-title">급지와 평당가 한눈에 보기</h2>
+    <p class="ru-section-lead">점 하나가 단지 하나다. 세로는 급지, 가로는 6개월 중위 평당가(3.3㎡당)다. 점이 클수록 최근 거래가 많다. 같은 줄에서 오른쪽에 떨어진 점은 급지에 비해 비싼 단지다.</p>
+    <div id="apt-scatter"></div>
+  </section>
+
+  <section class="ru-section" id="volume" aria-labelledby="vol-title">
+    <h2 class="ru-h2" id="vol-title">지역 거래 지표</h2>
+    <p class="ru-section-lead">최근 12개월과 그 전 12개월의 거래량, 해제 거래 비율, 최근 6개월 신고가 비율이다. 실거래는 계약 후 30일 안에 신고하므로 최근 한두 달은 덜 잡힌다.</p>
+    <div id="apt-vol-out"></div>
+  </section>
+
+  <section class="ru-section" id="policy" aria-labelledby="pol-title">
+    <h2 class="ru-h2" id="pol-title">정책 표와 계산 가정</h2>
+    <div id="apt-pol-out"></div>
+    <details class="ru-details">
+      <summary>계산 가정과 한계 <span class="ru-muted">펼치기</span></summary>
+      <div class="ru-details-body ru-body">
+        <ul>
+          <li><b>시세:</b> 해제 거래를 뺀 최근 6개월 실거래 중위값. 표본이 3건 미만이면 '표본 적음'으로 표시한다.</li>
+          <li><b>필요 현금:</b> 매수가 + 취득세(1주택·일시적 2주택 세율, 지방교육세·농특세 포함) + 중개보수 상한(부가세 포함) + 이사비 − 주담대 한도.</li>
+          <li><b>주담대 한도:</b> 규제지역 LTV 40%와 집값 구간별 상한(15억 이하 6억, 25억 이하 4억, 초과 2억), 연소득을 넣으면 DSR 40%(금리에 스트레스 금리 3%p 가산, 30년 원리금균등) 중 가장 낮은 값. 생애최초 등 특례는 넣지 않았다.</li>
+          <li><b>갭 모드:</b> 토허가 해제된 지역에서만 '매수가 − 전세 중위값 + 세금·비용'을 함께 보여준다.</li>
+          <li><b>급지:</b> 직접 만든 등급표(apt/data/grades.csv) 초안이다. 가격이 아니라 소득·고가 단지 밀집·지역 이미지로 매긴다.</li>
+          <li><b>양도세:</b> 개인 사정에 따라 크게 달라서 직접 넣은 값을 쓴다.</li>
+          <li><b>아직 없는 것:</b> 지도, 교통 소요시간, 학군, 지역 이미지 지표, 매물 호가. 매물·호가는 포털 크롤링이 위법 판결을 받아 수집하지 않는다.</li>
+        </ul>
+      </div>
+    </details>
+  </section>
+</main>
+{{SITE_FOOTER}}
+</body>
+</html>
