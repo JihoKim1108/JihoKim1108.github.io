@@ -34,7 +34,7 @@
 
   <nav class="ru-subnav" aria-label="이 페이지 목차">
     <ol>
-      <li><a href="#nation">전국 지도</a></li>
+      <li><a href="#nation">수도권 지도</a></li>
       <li><a href="#me">내 조건</a></li>
       <li><a href="#limit">한계 시세</a></li>
       <li><a href="#bench">기준 단지</a></li>
@@ -47,8 +47,8 @@
   </nav>
 
   <section class="ru-section apt-first" id="nation" aria-labelledby="nation-title">
-    <h2 class="ru-h2" id="nation-title">전국 급지 지도</h2>
-    <p class="ru-section-lead">주요 급지 시군구를 지표별 색으로 칠했다. 급지를 고른 채 서울·수도권을 확대하면 동마다 급지가 칠해진다. 지역을 누르면 평당가와 거래량의 월별 추이가, 확대해서 단지 점을 누르면 그 단지의 실거래 추이와 최근 거래가 나온다.</p>
+    <h2 class="ru-h2" id="nation-title">수도권 급지 지도</h2>
+    <p class="ru-section-lead">서울·인천·경기 시군구를 지표별 색으로 칠했다. 급지를 고른 채 확대하면 동마다 급지가 칠해진다. 지역을 누르면 평당가와 거래량의 월별 추이가, 확대해서 단지 점을 누르면 그 단지의 실거래 추이와 최근 거래가 나온다.</p>
     <div class="apt-m-controls">
       <div class="apt-tabs" role="radiogroup" aria-label="지도 색 기준">
         <label><input type="radio" name="mapMetric" value="grade" checked> 급지</label>
@@ -57,15 +57,14 @@
         <label><input type="radio" name="mapMetric" value="voly"> 거래량 1년 변화</label>
       </div>
       <div class="apt-m-views">
-        <button type="button" class="ru-btn apt-mini" data-map-view="all">전국</button>
+        <button type="button" class="ru-btn apt-mini" data-map-view="all">수도권</button>
         <button type="button" class="ru-btn apt-mini" data-map-view="seoul">서울</button>
         <button type="button" class="ru-btn apt-mini" data-map-view="south">강남·분당·수지</button>
-        <button type="button" class="ru-btn apt-mini" data-map-view="metro">지방 광역시·세종</button>
         <select class="apt-m-pick" id="apt-map-region" aria-label="지역 고르기"></select>
       </div>
     </div>
     <div class="apt-m-wrap">
-      <div class="apt-m-mapbox"><div id="apt-map" role="region" aria-label="전국 급지 지도"></div><div class="apt-m-legend" id="apt-map-legend"></div></div>
+      <div class="apt-m-mapbox"><div id="apt-map" role="region" aria-label="수도권 급지 지도"></div><div class="apt-m-legend" id="apt-map-legend"></div></div>
       <aside class="apt-m-panel" id="apt-map-panel" aria-live="polite"></aside>
     </div>
   </section>
