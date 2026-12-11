@@ -15,14 +15,18 @@
 | 파일 | 내용 | 누가 고치나 |
 |---|---|---|
 | `apt/data/market.json` | 단지·평형별 6개월 중위 시세, 거래량, 전세 중위, 월별 중위 | `scripts/apt_collect.py`가 매주 생성 |
-| `apt/data/config.json` | 수집 지역(LAWD_CD)과 기준 단지 5곳 | 직접 |
+| `apt/data/config.json` | 단지까지 집계할 지역(`regions`), 전국 지도에 지표를 낼 지역(`map_regions`, LAWD_CD), 기준 단지 5곳 | 직접 |
 | `apt/data/grades.csv` | 급지 등급표(단지 → 동 → 구 순서로 찾음) | 직접 |
 | `apt/data/policy.json` | 지역별 토허·조정·투기과열, 대출 규칙 | 정책 발표 때 직접 |
 | `apt/calc.js` | 대출 한도, 취득세, 중개보수, 필요 현금, 한계 시세, 시나리오 | |
 | `apt/app.js`, `apt/apt.css` | 화면 | |
+| `apt/map.js` | 전국 급지 지도(지역·단지를 누르면 평당가·실거래가·거래량 추이) | |
+| `apt/data/geo/` | 시군구·시도·행정동 경계(통계청 SGIS, vuski/admdongkor 가공, CC BY 4.0). 출처와 다시 만드는 법은 `SOURCE.md` | 경계가 바뀔 때 직접 |
+| `apt/vendor/leaflet/` | Leaflet 1.9.4(BSD-2). 배경 지도 타일 없이 경계만 그린다 | |
 | `src/apt.template.html` | 페이지 원본 → `python3 scripts/build_hub.py` → `apt/index.html` | |
 
 - 데이터: `.github/workflows/apt-data.yml`이 매주 토요일 국토교통부 매매·전월세 실거래 API로 수집해 `market.json`을 커밋한다. 시크릿 `MOLIT_SERVICE_KEY`(공공데이터포털 인증키)가 필요하다. 지역 하나가 실패하면 그 지역은 지난 데이터를 쓰고 페이지에 경고를 띄운다.
+- 지도: `map_regions`의 시군구는 거래량·3.3㎡당 중위가 추이만, `regions`의 시군구는 단지별 시세까지 보여준다. 단지 점은 동 중심 근처에 놓으며 정확한 위치가 아니다. 지역을 늘릴수록 API 호출이 늘어(지역당 월 1회 이상) 수집이 오래 걸린다.
 - 예시 데이터: `python3 scripts/apt_collect.py --sample`. 화면 확인용 가짜 숫자이며 페이지에 '예시 데이터' 알림이 뜬다.
 - 테스트: `python3 -m pytest tests/test_apt_collect.py`, `node --test tests/apt_calc.test.mjs`
 

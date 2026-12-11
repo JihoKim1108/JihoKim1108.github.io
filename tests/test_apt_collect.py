@@ -47,3 +47,22 @@ def test_api_error_raises():
 
 def test_months():
     assert ac.months_back("2026-02", 3) == ["2025-12", "2026-01", "2026-02"]
+
+
+def test_map_regions_and_trends():
+    t = lambda sgg, name, area, price, date, cancel=False, filler=False: {  # noqa: E731
+        "sgg": sgg, "umd": "아현동", "name": name, "area": area, "price": price, "date": date, "built": 2014,
+        "floor": 7, "cancel": cancel, "filler": filler}
+    trades = [t("11440", "A", 84.9, 200000, "2026-11-02"), t("11440", "A", 84.9, 190000, "2025-11-02"),
+              t("11440", "", 84.9, 150000, "2026-10-01", filler=True),
+              t("11680", "B", 84.9, 300000, "2026-11-05"), t("11680", "B", 84.9, 250000, "2025-11-05")]
+    agg = ac.aggregate(trades, [], "2026-12", CFG, ["11440", "11680"], ["11440"])
+    assert [c["name"] for c in agg["complexes"]] == ["A"]            # 지도 전용 지역·예시 채움 거래는 단지에서 빠진다
+    (s,) = agg["complexes"][0]["sizes"]
+    assert sum(s["t"]) == 2 and s["t"][-2] == 1
+    assert agg["complexes"][0]["recent"][0] == ["2026-11-02", 84, 7, 200000]
+    gangnam = [r for r in agg["regions"] if r["code"] == "11680"][0]
+    assert gangnam["detail"] is False and gangnam["n12"] == 1
+    assert gangnam["ppp6"] == round(300000 / 84.9 * ac.PYEONG)
+    assert gangnam["ppp_yoy"] == round(gangnam["ppp6"] / round(250000 / 84.9 * ac.PYEONG) - 1, 3)
+    assert gangnam["monthly"][-2]["ppp"] == gangnam["ppp6"]

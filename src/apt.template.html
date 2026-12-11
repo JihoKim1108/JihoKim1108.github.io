@@ -6,9 +6,12 @@
 <title>아파트 급지 비교 · 한계 시세와 갈아타기</title>
 <meta name="description" content="국토교통부 실거래로 단지 시세·거래량·전세가율을 보고, 필요 현금 기준 한계 시세와 2년 실거주 갈아타기 시나리오를 계산한다.">
 {{HEAD}}
+<link rel="stylesheet" href="/apt/vendor/leaflet/leaflet.css">
 <link rel="stylesheet" href="/apt/apt.css">
 <script src="/apt/calc.js" defer></script>
 <script src="/apt/app.js" defer></script>
+<script src="/apt/vendor/leaflet/leaflet.js" defer></script>
+<script src="/apt/map.js" defer></script>
 </head>
 <body>
 {{SITE_HEADER}}
@@ -23,6 +26,30 @@
   <div class="ru-limits" id="apt-sample" hidden><strong>예시 데이터</strong> 지금 보이는 시세는 화면을 확인하려고 만든 가짜 숫자다. 실제 시세가 아니다. 실거래 수집이 켜지면 이 알림이 사라진다.</div>
   <div class="ru-limits" id="apt-warn" hidden><strong>데이터 경고</strong> <span id="apt-warn-text"></span></div>
   <noscript><p class="ru-notice">이 페이지의 계산은 자바스크립트가 필요하다.</p></noscript>
+
+  <section class="ru-section" id="nation" aria-labelledby="nation-title">
+    <h2 class="ru-h2" id="nation-title">전국 급지 지도</h2>
+    <p class="ru-section-lead">주요 급지 시군구를 지표별 색으로 칠했다. 지역을 누르면 평당가와 거래량의 월별 추이가, 확대해서 단지 점을 누르면 그 단지의 실거래 추이와 최근 거래가 나온다.</p>
+    <div class="apt-m-controls">
+      <div class="apt-tabs" role="radiogroup" aria-label="지도 색 기준">
+        <label><input type="radio" name="mapMetric" value="grade" checked> 급지</label>
+        <label><input type="radio" name="mapMetric" value="ppp"> 평당가</label>
+        <label><input type="radio" name="mapMetric" value="pppy"> 평당가 1년 변화</label>
+        <label><input type="radio" name="mapMetric" value="voly"> 거래량 1년 변화</label>
+      </div>
+      <div class="apt-m-views">
+        <button type="button" class="ru-btn apt-mini" data-map-view="all">전국</button>
+        <button type="button" class="ru-btn apt-mini" data-map-view="seoul">서울</button>
+        <button type="button" class="ru-btn apt-mini" data-map-view="south">강남·분당·수지</button>
+        <button type="button" class="ru-btn apt-mini" data-map-view="metro">지방 광역시·세종</button>
+        <select class="apt-m-pick" id="apt-map-region" aria-label="지역 고르기"></select>
+      </div>
+    </div>
+    <div class="apt-m-wrap">
+      <div class="apt-m-mapbox"><div id="apt-map" role="region" aria-label="전국 급지 지도"></div><div class="apt-m-legend" id="apt-map-legend"></div></div>
+      <aside class="apt-m-panel" id="apt-map-panel" aria-live="polite"></aside>
+    </div>
+  </section>
 
   <section class="ru-section" id="me" aria-labelledby="me-title">
     <h2 class="ru-h2" id="me-title">내 조건</h2>

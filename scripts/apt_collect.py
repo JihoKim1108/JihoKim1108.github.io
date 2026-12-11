@@ -90,6 +90,7 @@ def parse_trade(item: ET.Element, sgg: str) -> dict | None:
         return None
     return {"sgg": sgg, "umd": get(item, "umdNm"), "name": get(item, "aptNm"), "area": float(area),
             "price": price, "date": f"{y:04d}-{m:02d}-{d:02d}", "built": to_int(get(item, "buildYear")),
+            "floor": to_int(get(item, "floor")),
             "cancel": get(item, "cdealType").upper() in {"O", "Y"}}
 
 
@@ -151,7 +152,18 @@ def median(xs: list[int]) -> int | None:
     return int(statistics.median(xs)) if xs else None
 
 
-def aggregate(trades: list[dict], rents: list[dict], end_ym: str, cfg: dict, region_codes: list[str]) -> dict:
+PYEONG = 3.3058
+
+
+def ppp(t: dict) -> float:
+    """3.3㎡(평)당 가격, 만원."""
+    return t["price"] / t["area"] * PYEONG
+
+
+def aggregate(trades: list[dict], rents: list[dict], end_ym: str, cfg: dict, region_codes: list[str],
+              detail_codes: list[str] | None = None) -> dict:
+    """region_codes: 지역 지표(거래량·평당가)를 낼 시군구. detail_codes: 단지까지 집계할 시군구(기본: 전부)."""
+    detail = set(region_codes if detail_codes is None else detail_codes)
     med_n = cfg.get("median_months", 6)
     recent = set(months_back(end_ym, med_n))
     last12 = set(months_back(end_ym, 12))
@@ -162,6 +174,8 @@ def aggregate(trades: list[dict], rents: list[dict], end_ym: str, cfg: dict, reg
     cx: dict[str, dict] = {}
     by_size: dict[tuple[str, int], list[dict]] = {}
     for t in trades:
+        if t["sgg"] not in detail or t.get("filler"):
+            continue
         k = cid(t["sgg"], t["umd"], t["name"])
         c = cx.setdefault(k, {"id": k, "sgg": t["sgg"], "umd": t["umd"], "name": t["name"], "built": t["built"]})
         if t["built"] and not c["built"]:
@@ -187,15 +201,19 @@ def aggregate(trades: list[dict], rents: list[dict], end_ym: str, cfg: dict, reg
         last = live[-1] if live else None
         jeonse = rent_by.get((k, area), [])
         monthly = [median([t["price"] for t in live if t["date"][:7] == ym]) for ym in all_months]
+        counts = [sum(t["date"][:7] == ym for t in live) for ym in all_months]
+        cx[k].setdefault("recent", []).extend(live[-5:])
         cx[k].setdefault("sizes", []).append({
             "area": area, "med": median(rec), "n6": len(rec), "n24": len(live),
             "max24": max((t["price"] for t in live), default=None),
             "last": {"date": last["date"], "price": last["price"]} if last else None,
-            "jeonse": median(jeonse), "jn": len(jeonse), "m": monthly,
+            "jeonse": median(jeonse), "jn": len(jeonse), "m": monthly, "t": counts,
         })
     complexes = []
     for c in cx.values():
         c["sizes"].sort(key=lambda s: s["area"])
+        rec = sorted(c.pop("recent", []), key=lambda t: t["date"])[-5:]
+        c["recent"] = [[t["date"], int(t["area"]), t.get("floor"), t["price"]] for t in reversed(rec)]
         if any(s["n24"] for s in c["sizes"]):
             complexes.append(c)
     complexes.sort(key=lambda c: (c["sgg"], c["umd"], c["name"]))
@@ -207,15 +225,22 @@ def aggregate(trades: list[dict], rents: list[dict], end_ym: str, cfg: dict, reg
         monthly = []
         for ym in months_back(end_ym, cfg.get("trade_months", 24)):
             ms = [t for t in rt if t["date"][:7] == ym]
-            monthly.append({"ym": ym, "n": sum(not t["cancel"] for t in ms), "cancel": sum(t["cancel"] for t in ms)})
+            live = [ppp(t) for t in ms if not t["cancel"]]
+            monthly.append({"ym": ym, "n": len(live), "cancel": sum(t["cancel"] for t in ms),
+                            "ppp": median([round(v) for v in live])})
         n12 = sum(m["n"] for m in monthly if m["ym"] in last12)
         p12 = sum(m["n"] for m in monthly if m["ym"] in prev12)
         c12 = sum(m["cancel"] for m in monthly if m["ym"] in last12)
         nh, nr = newhigh.get(code, [0, 0])
+        rec_ppp = [round(ppp(t)) for t in rt if not t["cancel"] and t["date"][:7] in recent]
+        old_ppp = [round(ppp(t)) for t in rt if not t["cancel"] and t["date"][:7] in set(months_back(ym_add(end_ym, -12), med_n))]
+        p6, p6_old = median(rec_ppp), median(old_ppp)
         regions.append({"code": code, "monthly": monthly, "n12": n12, "prev12": p12,
+                        "ppp6": p6, "ppp_yoy": round(p6 / p6_old - 1, 3) if p6 and p6_old else None,
                         "yoy": round(n12 / p12 - 1, 3) if p12 else None,
                         "cancel_ratio": round(c12 / (n12 + c12), 3) if (n12 + c12) else None,
-                        "newhigh_ratio": round(nh / nr, 3) if nr else None})
+                        "newhigh_ratio": round(nh / nr, 3) if nr else None,
+                        "detail": code in detail})
 
     # benchmark → complex id
     bench = {}
@@ -256,6 +281,45 @@ SAMPLE_COMPLEXES = [
 ]
 
 
+# 지역 지표 예시용 3.3㎡당 기본가(만원)와 월 거래 건수. 등급은 grades.csv의 구 기본 등급을 쓴다.
+SAMPLE_PPP = {1: 9500, 2: 7500, 3: 6000, 4: 4600, 5: 3400, 6: 2600, 7: 1900}
+
+
+def region_grades() -> dict[str, int]:
+    out = {}
+    try:
+        for line in (DATA / "grades.csv").read_text(encoding="utf-8").splitlines()[1:]:
+            if not line.strip() or line.startswith("#"):
+                continue
+            c = (line.split(",") + ["", "", "", ""])[:4]
+            if c[0] and not c[1] and not c[2] and c[3].strip().isdigit():
+                out[c[0]] = int(c[3])
+    except OSError:
+        pass
+    return out
+
+
+def sample_region_fill(end_ym: str, cfg: dict, codes: list[str]) -> list[dict]:
+    """지역 지표용 예시 거래. filler=True라 단지 집계에는 안 들어간다."""
+    rnd = random.Random(1211)
+    g = region_grades()
+    months = months_back(end_ym, cfg.get("trade_months", 24))
+    out = []
+    for code in codes:
+        base = SAMPLE_PPP.get(g.get(code, 5), 3200) * rnd.uniform(0.9, 1.1)
+        vol, trend = rnd.randint(25, 70), rnd.uniform(0.0, 0.25)
+        for i, ym in enumerate(months):
+            drift = 1 - trend + trend * i / (len(months) - 1)
+            season = 1 + 0.35 * (i / (len(months) - 1)) * rnd.uniform(-0.6, 1.0)
+            for _ in range(max(3, int(vol * season * rnd.uniform(0.7, 1.3)))):
+                area = rnd.choice([59.9, 84.9, 84.9, 114.9])
+                price = int(base * drift * rnd.uniform(0.75, 1.3) * area / PYEONG / 100) * 100
+                out.append({"sgg": code, "umd": "", "name": "", "area": area, "price": price, "floor": None,
+                            "date": f"{ym}-{rnd.randint(1, 28):02d}", "built": None,
+                            "cancel": rnd.random() < 0.03, "filler": True})
+    return out
+
+
 def sample_deals(end_ym: str, cfg: dict) -> tuple[list[dict], list[dict]]:
     rnd = random.Random(20261211)
     trades, rents = [], []
@@ -267,7 +331,8 @@ def sample_deals(end_ym: str, cfg: dict) -> tuple[list[dict], list[dict]]:
                 for _ in range(rnd.choice([0, 0, 1, 1, 2])):
                     p = int(base * drift * rnd.uniform(0.95, 1.04) / 100) * 100
                     trades.append({"sgg": sgg, "umd": umd, "name": name, "area": area + 0.9, "price": p,
-                                   "date": f"{ym}-{rnd.randint(1, 28):02d}", "built": built, "cancel": rnd.random() < 0.04})
+                                   "date": f"{ym}-{rnd.randint(1, 28):02d}", "built": built, "cancel": rnd.random() < 0.04,
+                                   "floor": rnd.randint(2, 25)})
                 if months.index(ym) >= len(months) - cfg.get("rent_months", 12) and rnd.random() < 0.7:
                     j = int(base * rnd.uniform(0.42, 0.55) / 100) * 100
                     rents.append({"sgg": sgg, "umd": umd, "name": name, "area": area + 0.9, "deposit": j,
@@ -292,13 +357,15 @@ def main(argv: list[str]) -> int:
     cfg = json.loads((DATA / "config.json").read_text(encoding="utf-8"))
     now = dt.datetime.now(KST)
     end_ym = a.end or now.strftime("%Y-%m")
-    codes = [r["code"] for r in cfg["regions"]]
+    detail_codes = [r["code"] for r in cfg["regions"]]
+    codes = detail_codes + [r["code"] for r in cfg.get("map_regions", []) if r["code"] not in detail_codes]
     trade_months = months_back(end_ym, cfg.get("trade_months", 24))
     rent_months = months_back(end_ym, cfg.get("rent_months", 12))
     warnings: list[str] = []
 
     if a.sample:
         trades, rents = sample_deals(end_ym, cfg)
+        trades += sample_region_fill(end_ym, cfg, codes)
         ok_codes, stale = codes, []
     else:
         key = service_key()
@@ -308,7 +375,7 @@ def main(argv: list[str]) -> int:
         trades, rents, ok_codes, stale = [], [], [], []
         for code in codes:
             try:
-                t, r = fetch_region(key, code, trade_months, rent_months)
+                t, r = fetch_region(key, code, trade_months, rent_months if code in detail_codes else [])
                 trades += t
                 rents += r
                 ok_codes.append(code)
@@ -321,7 +388,7 @@ def main(argv: list[str]) -> int:
             print("모든 지역 수집 실패. 기존 파일을 바꾸지 않는다.", file=sys.stderr)
             return 1
 
-    agg = aggregate(trades, rents, end_ym, cfg, ok_codes)
+    agg = aggregate(trades, rents, end_ym, cfg, ok_codes, [c for c in ok_codes if c in detail_codes])
     prev = load_existing()
     if stale and prev and not prev.get("meta", {}).get("sample"):
         agg["complexes"] += [c for c in prev.get("complexes", []) if c["sgg"] in stale]
@@ -329,7 +396,7 @@ def main(argv: list[str]) -> int:
         for label, k in prev.get("benchmarks", {}).items():
             if label not in agg["benchmarks"] and k.split("|")[0] in stale:
                 agg["benchmarks"][label] = k
-    names = {r["code"]: r["name"] for r in cfg["regions"]}
+    names = {r["code"]: r["name"] for r in cfg.get("map_regions", []) + cfg["regions"]}
     for r in agg["regions"]:
         r["name"] = names.get(r["code"], r["code"])
     agg["regions"].sort(key=lambda r: codes.index(r["code"]) if r["code"] in codes else 99)

@@ -69,6 +69,8 @@
         restore();
         bind();
         render();
+        window.AptData = S;
+        try { document.dispatchEvent(new CustomEvent("apt:data", { detail: S })); } catch (e) { /* old browser */ }
       })
       .catch(function (e) {
         $("apt-data-pill").textContent = "데이터를 불러오지 못했다";
