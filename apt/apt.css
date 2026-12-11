@@ -7,9 +7,9 @@
 .apt-form-inline { grid-template-columns: 1fr; margin-bottom: var(--ru-s4); }
 @media (min-width: 720px) { .apt-form-inline { grid-template-columns: 2fr 1fr 1fr; } }
 .apt-fs { border: 1px solid var(--ru-border); border-radius: var(--ru-radius); background: var(--ru-surface); box-shadow: var(--ru-shadow-sm);
-  padding: 44px var(--ru-s5) var(--ru-s5); margin: 0; min-width: 0; display: grid; gap: var(--ru-s3); position: relative; }
+  padding: 44px var(--ru-s5) var(--ru-s5); margin: 0; min-width: 0; display: grid; gap: var(--ru-s3); align-content: start; position: relative; }
 .apt-fs legend { position: absolute; top: var(--ru-s4); left: var(--ru-s5); font-weight: 700; font-size: 15px; padding: 0; }
-.apt-form label { display: grid; gap: 6px; font-size: 13px; color: var(--ru-text-2); font-weight: 600; }
+.apt-form label { display: grid; gap: 6px; align-content: start; font-size: 13px; color: var(--ru-text-2); font-weight: 600; }
 .apt-form input:not([type=radio]):not([type=checkbox]), .apt-form select {
   min-height: 46px; padding: 0 14px; border: 1px solid var(--ru-border); border-radius: 10px;
   background: var(--ru-surface-2); color: var(--ru-text); font: 500 var(--ru-fs-16)/1.2 var(--ru-font); width: 100%; min-width: 0;
