@@ -75,6 +75,14 @@
           var old = c.name + " · " + c.umd + " · " + (S.regionName[c.sgg] || c.sgg);
           if (!S.byLabel[old]) S.byLabel[old] = c;
         });
+        // 급지표에 없는 동은 같은 시도 급지 동들의 평당 실거래가와 비교해 급지를 추정한다(calc.js estimateDongGrades).
+        var fo = filterOpts();
+        S.est = C.estimateDongGrades(S.grades, S.market.complexes, { minTrades24: fo.minTrades24, minPppRatio: fo.minPppRatio, regionPpp: fo.regionPpp });
+        S.market.complexes.forEach(function (c) {
+          var e = c.grade ? null : S.est[c.sgg + "|" + c.umd];
+          if (e) { c.grade = e.grade; c.gradeEst = true; c.gradeInfo = e; }
+        });
+        renderEst();
         var dl = clear($("apt-complex-list"));
         S.market.complexes.forEach(function (c) { dl.appendChild(h("option", { value: c.label })); });
         showMeta();
@@ -177,7 +185,39 @@
   function kpi(label, value, src) {
     return h("div", { class: "ru-kpi" }, [h("span", { class: "ru-kpi-label", text: label }), h("span", { class: "ru-kpi-value", text: value }), src ? h("span", { class: "ru-kpi-src", text: src }) : null]);
   }
-  function chipGrade(g) { return h("span", { class: "apt-grade", "data-g": g ? Math.floor(g) : "", text: g ? gradeText(g) : "미정" }); }
+  function chipGrade(g, est) {
+    var el = h("span", { class: "apt-grade" + (est ? " apt-grade-est" : ""), "data-g": g ? Math.floor(g) : "", text: g ? gradeText(g) + (est ? " 추정" : "") : "미정" });
+    if (est) el.title = "급지표에 없는 동이라 실거래 평당가로 추정한 급지";
+    return el;
+  }
+  function gradeLabel(c) { return c.grade ? gradeText(c.grade) + (c.gradeEst ? "(실거래 추정)" : "") : "미정"; }
+  function gradeOfX(x) { return gradeText(x.grade) + (x.est ? "(추정)" : ""); }
+  /* 실거래로 급지를 추정한 동 목록(방법 설명 안) */
+  function renderEst() {
+    var out = $("apt-est-out");
+    if (!out) return;
+    clear(out);
+    var keys = Object.keys(S.est || {}).sort(function (a, b) { return S.est[a].grade - S.est[b].grade || S.est[b].ppp - S.est[a].ppp; });
+    if (!keys.length) { out.appendChild(h("p", { class: "ru-muted", text: "추정한 동이 없다." })); return; }
+    var cnt = {}, left = {};
+    S.market.complexes.forEach(function (c) {
+      var k = c.sgg + "|" + c.umd; cnt[k] = (cnt[k] || 0) + 1;
+      if (!c.grade) left[place(c.sgg, c.umd)] = 1;
+    });
+    out.appendChild(h("p", { class: "ru-muted ru-small", text: "급지가 정해진 동들의 평당 실거래가와 급지의 관계(맞춰 본 오차 평균 ±" + S.est[keys[0]].err + "급지)에 이 동의 평당가를 넣어 구했다. 표에 있는 급지보다 거칠다." }));
+    out.appendChild(table(["동", "추정 급지", "평당 실거래", "6개월 거래", "단지", "평당가가 비슷한 급지 동"], keys.map(function (k) {
+      var e = S.est[k], sp = k.split("|");
+      return h("tr", null, [
+        h("td", { "data-label": "동", text: place(sp[0], sp[1]) }),
+        h("td", { "data-label": "추정 급지" }, [chipGrade(e.grade, true)]),
+        h("td", { class: "num", "data-label": "평당 실거래", text: won(e.ppp) }),
+        h("td", { class: "num", "data-label": "6개월 거래", text: e.n + "건" }),
+        h("td", { class: "num", "data-label": "단지", text: (cnt[k] || 0) + "곳" }),
+        h("td", { "data-label": "비슷한 동", text: e.near.map(function (x) { return x[0] + " " + gradeText(x[1]); }).join(", ") })]);
+    }), "실거래로 급지를 추정한 동 " + keys.length + "곳"));
+    var l = Object.keys(left);
+    if (l.length) out.appendChild(h("p", { class: "ru-muted ru-small", text: "최근 6개월 거래가 5건 미만이라 추정하지 않고 미정으로 둔 동 " + l.length + "곳: " + l.join(", ") }));
+  }
   function lowTag(z) { return z && z.n6 < 3 ? h("span", { class: "ru-tag", text: "표본 " + z.n6 + "건" }) : null; }
 
   /* ── render ──────────────────────────────────────────── */
@@ -191,7 +231,7 @@
     k.appendChild(kpi("내 자금(먼저 팔고 사기)", won(fundsSell.total), "보유 현금 + 매도가 − 대출 − 비용"));
     k.appendChild(kpi("지금 집 시세", my && my.z.med ? won(my.z.med) : (user.sellPrice ? won(user.sellPrice) : "–"),
       my && my.z.med ? my.c.name + " " + my.z.area + "㎡ 6개월 중위 · " + my.z.n6 + "건" : "매도 예상가 기준"));
-    k.appendChild(kpi("지금 집 급지", my && my.c.grade ? gradeText(my.c.grade) : "–", my ? my.c.place : "단지를 고르면 표시"));
+    k.appendChild(kpi("지금 집 급지", my && my.c.grade ? gradeLabel(my.c) : "–", my ? my.c.place : "단지를 고르면 표시"));
 
     var target = renderLimit(u, p, user, my);
     renderBench(u, p, user, my, fundsSell);
@@ -206,21 +246,21 @@
     var out = clear($("apt-limit-out"));
     var c = S.byLabel[u.tComplex], z = c && size(c, $("apt-target").elements.tArea.value);
     if (!c || !z) { out.appendChild(h("p", { class: "ru-muted", text: "비교할 단지를 고르면 결과가 나온다." })); return null; }
-    if (!c.grade) { out.appendChild(h("p", { class: "ru-muted", text: "이 단지가 있는 동은 급지표에 없어 급지가 미정이다. apt/data/grades.csv에 이 동(" + c.place + ")의 급지를 넣으면 계산된다." })); return null; }
+    if (!c.grade) { out.appendChild(h("p", { class: "ru-muted", text: "이 단지가 있는 동(" + c.place + ")은 급지표에 없고, 최근 6개월 거래가 적어 실거래로도 급지를 추정하지 못했다. apt/data/grades.csv에 이 동의 급지를 넣으면 계산된다." })); return null; }
     var price = u.tPrice || z.med;
     if (!price) { out.appendChild(h("p", { class: "ru-muted", text: "이 평형은 최근 6개월 거래가 없다. 호가를 넣어 달라." })); return null; }
     var t = { sgg: c.sgg, umd: c.umd, name: c.name, area: z.area, price: price, grade: c.grade, jeonse: z.jeonse, label: c.label };
-    var r = C.limitPrice(p, S.market.complexes, S.grades, t, Object.assign({ minArea: u.minArea || 0 }, calcOpts(u), filterOpts()));
+    var r = C.limitPrice(p, S.market.complexes, S.grades, t, Object.assign({ minArea: u.minArea || 0, gradeFor: function (x) { return x.grade; } }, calcOpts(u), filterOpts()));
 
     var k = h("div", { class: "ru-kpis", style: "--ru-kpi-n:3" });
-    k.appendChild(kpi("이 집 필요 현금(실거주)", won(r.mine.cash), gradeText(c.grade) + " · " + won(price) + " · 대출 " + won(r.mine.loan)));
-    k.appendChild(kpi("총액 기준 한계 시세", r.byTotal ? won(r.byTotal.price) : "–", r.byTotal ? r.byTotal.c.name + " " + r.byTotal.s.area + "㎡ · " + gradeText(r.byTotal.grade) : "상급지 후보 없음"));
-    k.appendChild(kpi("현금 기준 한계", r.byCash ? won(r.byCash.cash) : "–", r.byCash ? r.byCash.c.name + " " + r.byCash.s.area + "㎡ · " + gradeText(r.byCash.grade) : "상급지 후보 없음"));
+    k.appendChild(kpi("이 집 필요 현금(실거주)", won(r.mine.cash), gradeLabel(c) + " · " + won(price) + " · 대출 " + won(r.mine.loan)));
+    k.appendChild(kpi("총액 기준 한계 시세", r.byTotal ? won(r.byTotal.price) : "–", r.byTotal ? r.byTotal.c.name + " " + r.byTotal.s.area + "㎡ · " + gradeOfX(r.byTotal) : "상급지 후보 없음"));
+    k.appendChild(kpi("현금 기준 한계", r.byCash ? won(r.byCash.cash) : "–", r.byCash ? r.byCash.c.name + " " + r.byCash.s.area + "㎡ · " + gradeOfX(r.byCash) : "상급지 후보 없음"));
     out.appendChild(k);
 
     var msg;
     if (!r.byTotal) msg = "등급표에서 이 집보다 높은 급지의 단지가 없다.";
-    else if (r.cashSignal) msg = "이 집을 사는 데 드는 현금이면 " + r.byCash.c.name + " " + r.byCash.s.area + "㎡(" + gradeText(r.byCash.grade) + ")를 살 수 있다. 호가가 한계 시세에 닿았다는 신호다.";
+    else if (r.cashSignal) msg = "이 집을 사는 데 드는 현금이면 " + r.byCash.c.name + " " + r.byCash.s.area + "㎡(" + gradeOfX(r.byCash) + ")를 살 수 있다. 호가가 한계 시세에 닿았다는 신호다.";
     else msg = "상급지에서 가장 적게 드는 곳(" + r.byCash.c.name + " " + r.byCash.s.area + "㎡)보다 필요 현금이 " + won(r.byCash.cash - r.mine.cash) + " 적다. 아직 한계 시세 아래다.";
     if (r.byTotal && r.totalSignal !== r.cashSignal) msg += " 총액과 현금 기준의 결론이 다르다. 집값 구간마다 대출 상한이 달라서 생기는 차이다.";
     out.appendChild(h("p", { class: "apt-signal", "data-on": r.cashSignal ? "1" : "0", text: msg }));
@@ -231,7 +271,7 @@
         btn.addEventListener("click", function () { S.scTarget = { sgg: x.c.sgg, umd: x.c.umd, name: x.c.name, area: x.s.area, price: x.price, jeonse: x.s.jeonse, label: x.c.label, grade: x.grade }; render(); $("scenario").scrollIntoView(); });
         return h("tr", null, [
           h("td", { "data-label": "단지" }, [x.c.name + " ", h("span", { class: "ru-muted ru-small", text: x.c.place }), " ", lowTag(x.s)]),
-          h("td", { "data-label": "급지" }, [chipGrade(x.grade)]),
+          h("td", { "data-label": "급지" }, [chipGrade(x.grade, x.est)]),
           h("td", { class: "num", "data-label": "평형", text: x.s.area + "㎡" }),
           h("td", { class: "num", "data-label": "6개월 중위" }, medCell(x.s, x.price)),
           h("td", { class: "num", "data-label": "필요 현금", text: won(x.cash) }),
@@ -392,7 +432,7 @@
     if (!list.length) { out.appendChild(h("p", { class: "ru-muted", text: "내 자금으로 실거주 매수가 가능한 단지가 데이터 안에 없다." })); return; }
     out.appendChild(table(["단지", "급지", "평형", "6개월 중위", "필요 현금", "내 자금 대비"], list.slice(0, 20).map(function (x) {
       return h("tr", null, [h("td", { "data-label": "단지" }, [x.c.name + " ", h("span", { class: "ru-muted ru-small", text: x.c.place }), " ", lowTag(x.z)]),
-        h("td", { "data-label": "급지" }, [chipGrade(x.c.grade)]), h("td", { class: "num", "data-label": "평형", text: x.z.area + "㎡" }),
+        h("td", { "data-label": "급지" }, [chipGrade(x.c.grade, x.c.gradeEst)]), h("td", { class: "num", "data-label": "평형", text: x.z.area + "㎡" }),
         h("td", { class: "num", "data-label": "6개월 중위" }, medCell(x.z, x.z.med)), h("td", { class: "num", "data-label": "필요 현금", text: won(x.cash) }),
         h("td", { class: "num", "data-label": "내 자금 대비", text: "여유 " + won(funds.total - x.cash) })]);
     }), "가능한 단지·평형 " + list.length + "개 중 급지가 높은 20개. 거래가 드문 단지와 지역 시세에서 크게 벗어난 거래는 뺐다."));
@@ -430,7 +470,7 @@
       var jitter = ((i * 37) % 11 - 5) * 1.2;
       var r = Math.max(3, Math.min(12, 2 + Math.sqrt(p.n) * 1.6));
       g.appendChild(s("circle", { cx: x(p.ppp).toFixed(1), cy: (y(p.c.grade) + jitter).toFixed(1), r: r.toFixed(1), class: "apt-pt" + (p.kind ? " apt-pt-" + p.kind : "") },
-        [s("title", { text: p.c.name + " (" + p.c.place + ") · " + gradeText(p.c.grade) + " · 평당 " + won(Math.round(p.ppp)) + " · 6개월 " + p.n + "건" })]));
+        [s("title", { text: p.c.name + " (" + p.c.place + ") · " + gradeLabel(p.c) + " · 평당 " + won(Math.round(p.ppp)) + " · 6개월 " + p.n + "건" })]));
       if (p.kind) g.appendChild(s("text", { x: x(p.ppp) + r + 3, y: y(p.c.grade) + jitter + 4, class: "apt-pt-label", text: p.kind === "bench" ? benchIds[p.c.id] : p.c.name }));
     });
     box.appendChild(g);

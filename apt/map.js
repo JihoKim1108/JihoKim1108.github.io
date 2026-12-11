@@ -89,6 +89,14 @@
     M.sggGrade = grades;
     M.dongGrade = {};
     S.grades.forEach(function (g) { if (g.umd && g.umd !== "*" && !g.name) M.dongGrade[g.sgg + "|" + dkey(g.umd)] = g.grade; });
+    // 급지표에 없는 동은 app.js가 실거래로 추정한 급지(S.est)로 칠한다. 같은 행정동에 법정동이 여럿이면 거래가 많은 쪽.
+    M.dongEst = {};
+    var estN = {};
+    Object.keys(S.est || {}).forEach(function (k) {
+      var e = S.est[k], sp = k.split("|"), dk = sp[0] + "|" + dkey(sp[1]);
+      if (M.dongGrade[dk] || (estN[dk] && estN[dk] >= e.n)) return;
+      M.dongEst[dk] = e.grade; estN[dk] = e.n;
+    });
     S.market.regions.forEach(function (r) { r.grade = grades[r.code] || null; r.label = names[r.code] || r.name || r.code; M.region[r.code] = r; });
     M.bench = {};
     Object.keys(S.market.benchmarks || {}).forEach(function (k) { M.bench[S.market.benchmarks[k]] = k; });
@@ -133,14 +141,14 @@
 
     M.dong = L.geoJSON(M.geo.dong, {
       style: function (f) {
-        var g = M.dongGrade[hkey(f.properties.sgg, f.properties.adm_nm.split(" ").pop())];
-        return { className: "apt-m-dong apt-m-b" + (g ? gbucket(g) : "x"), weight: 0.6, fillOpacity: 1 };
+        var k = hkey(f.properties.sgg, f.properties.adm_nm.split(" ").pop()), g = M.dongGrade[k], e = g ? null : M.dongEst[k];
+        return { className: "apt-m-dong apt-m-b" + (g || e ? gbucket(g || e) : "x") + (e ? " apt-m-est" : ""), weight: 0.6, fillOpacity: 1 };
       },
       onEachFeature: function (f, layer) {
         var nm = f.properties.adm_nm.split(" ").pop();
         layer.bindTooltip(function () {
-          var g = M.dongGrade[hkey(f.properties.sgg, nm)];
-          return place(f.properties.sgg, nm) + " · " + (g ? gradeText(g) : "급지표에 없음");
+          var k = hkey(f.properties.sgg, nm), g = M.dongGrade[k], e = M.dongEst[k];
+          return place(f.properties.sgg, nm) + " · " + (g ? gradeText(g) : e ? gradeText(e) + " (실거래 추정)" : "급지표에 없음");
         }, { sticky: true, className: "apt-m-tip" });
         layer.on("click", function () { selectRegion(f.properties.sgg); });
       }
@@ -352,7 +360,7 @@
     if (fly && M.markers[id]) M.map.setView(M.markers[id].getLatLng(), Math.max(M.map.getZoom(), 13));
     var z = c.sizes.filter(function (s2) { return s2.area === area; })[0] || c.sizes.filter(function (s2) { return s2.area >= 80 && s2.area <= 90; })[0] || c.sizes[c.sizes.length - 1];
     var p = panel();
-    p.appendChild(h("h3", { class: "apt-m-h" }, [c.name + " ", h("span", { class: "apt-grade", "data-g": c.grade ? Math.floor(c.grade) : "", text: c.grade ? gradeText(c.grade) : "미정" })]));
+    p.appendChild(h("h3", { class: "apt-m-h" }, [c.name + " ", h("span", { class: "apt-grade" + (c.gradeEst ? " apt-grade-est" : ""), "data-g": c.grade ? Math.floor(c.grade) : "", text: c.grade ? gradeText(c.grade) + (c.gradeEst ? " 추정" : "") : "미정" })]));
     p.appendChild(h("p", { class: "ru-muted", text: place(c.sgg, c.umd) + (c.built ? " · " + c.built + "년 준공" : "") + (M.bench[c.id] ? " · 기준 단지" : "") }));
     var tabs = h("div", { class: "apt-tabs apt-m-tabs", role: "group", "aria-label": "평형" });
     c.sizes.forEach(function (s2) {

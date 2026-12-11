@@ -200,18 +200,93 @@
     return true;
   }
 
+  /* 급지표에 없는 동의 급지를 실거래가로 추정한다.
+     동마다 6개월 실거래 중위가를 ㎡당 가격으로 바꿔 거래 건수로 가중한 중앙값(동 시세)을 구하고,
+     급지표에 있는 동 가운데 동 시세가 가장 가까운 k곳(로그 가격 거리)의 급지를 거리 역수로 가중 평균해 0.1 단위로 반올림한다.
+     표본: 평형 40~135㎡, 6개월 거래가 있는 평형만, 동 전체 6개월 거래 minN건(기본 5) 이상.
+     candidateOk와 같은 기준으로 작은 단지·지분 거래는 뺀다.
+     반환: { "시군구|법정동": { grade, ppp(만원/3.3㎡), n, near: [[동 이름, 급지, ppp], …] } } */
+  function dongPrice(list, u) {
+    var pts = [], n = 0;
+    list.forEach(function (c) {
+      c.sizes.forEach(function (s) {
+        if (!s.med || !s.n6 || s.area < 40 || s.area > 135) return;
+        if (!candidateOk(c, s, { minN6: 1, minTrades24: u.minTrades24, minPppRatio: u.minPppRatio, regionPpp: u.regionPpp })) return;
+        pts.push([s.med / s.area * 3.3058, s.n6]); n += s.n6;
+      });
+    });
+    if (!pts.length) return null;
+    pts.sort(function (a, b) { return a[0] - b[0]; });
+    var half = n / 2, acc = 0;
+    for (var i = 0; i < pts.length; i++) { acc += pts[i][1]; if (acc >= half) return { ppp: pts[i][0], n: n }; }
+    return { ppp: pts[pts.length - 1][0], n: n };
+  }
+
+  /* 급지표에 없는 동의 급지를 실거래가로 추정한다.
+     같은 시도에서 급지가 정해진 동(앵커)의 평당 실거래가 중앙값과 급지로 급지 = a + b·ln(평당가)를
+     거래 건수 가중 최소제곱으로 맞춘 뒤, 급지 없는 동의 평당가를 넣어 0.1 단위로 반올림한다.
+     "4.0 아래" 자리표시(4.5)는 앵커에서 뺀다. 거래가 minN건 미만인 동은 추정하지 않는다. */
+  function estimateDongGrades(grades, complexes, u) {
+    u = u || {};
+    var minN = u.minN === undefined ? 5 : u.minN, minAnchors = u.minAnchors || 5;
+    var groups = {};
+    complexes.forEach(function (c) {
+      var key = c.sgg + "|" + c.umd;
+      (groups[key] = groups[key] || { sgg: c.sgg, umd: c.umd, list: [] }).list.push(c);
+    });
+    var bySido = {};
+    function sido(k) { var t = bySido[k]; if (!t) t = bySido[k] = { anchors: [], todo: [] }; return t; }
+    Object.keys(groups).forEach(function (key) {
+      var g = groups[key], gs = g.list.map(function (c) { return gradeOf(grades, c); });
+      var known = gs.filter(function (x) { return x !== null && x !== undefined; });
+      var p = dongPrice(g.list, u);
+      if (!p || p.n < minN) return;
+      var t = sido(String(g.sgg).slice(0, 2));
+      if (!known.length) { t.todo.push({ key: key, umd: g.umd, p: p }); return; }
+      if (known.length !== gs.length) return;
+      known.sort(function (a, b) { return a - b; });
+      var gr = known[Math.floor(known.length / 2)];
+      if (gr >= 4.5) return;
+      t.anchors.push({ umd: g.umd, grade: gr, ppp: p.ppp, w: Math.sqrt(p.n) });
+    });
+    var out = {};
+    Object.keys(bySido).forEach(function (sk) {
+      var t = bySido[sk], A = t.anchors;
+      if (A.length < minAnchors || !t.todo.length) return;
+      var sw = 0, sx = 0, sy = 0;
+      A.forEach(function (a) { var x = Math.log(a.ppp); sw += a.w; sx += a.w * x; sy += a.w * a.grade; });
+      var mx = sx / sw, my = sy / sw, sxx = 0, sxy = 0;
+      A.forEach(function (a) { var dx = Math.log(a.ppp) - mx; sxx += a.w * dx * dx; sxy += a.w * dx * (a.grade - my); });
+      if (!sxx) return;
+      var b = sxy / sxx, a0 = my - b * mx;
+      if (!(b < 0)) return; // 비쌀수록 급지가 좋아지는 관계가 아니면 추정하지 않는다
+      var err = 0, lo = Infinity;
+      A.forEach(function (a) { err += Math.abs(a0 + b * Math.log(a.ppp) - a.grade); if (a.grade < lo) lo = a.grade; });
+      err = Math.round(err / A.length * 10) / 10;
+      t.todo.forEach(function (d) {
+        var lp = Math.log(d.p.ppp);
+        var gr = Math.min(4, Math.max(lo, a0 + b * lp));
+        var near = A.map(function (a) { return { a: a, d: Math.abs(Math.log(a.ppp) - lp) }; })
+          .sort(function (x, y) { return x.d - y.d; }).slice(0, 3);
+        out[d.key] = { grade: Math.round(gr * 10) / 10, ppp: Math.round(d.p.ppp), n: d.p.n, err: err,
+          near: near.map(function (x) { return [x.a.umd, x.a.grade, Math.round(x.a.ppp)]; }) };
+      });
+    });
+    return out;
+  }
+
   /* 한계 시세: 비교할 집 target {sgg, umd, name, area, price, grade}보다 급지가 높은(숫자가 작은) 단지 중
      minArea 이상에서 가장 싼 총액(byTotal)과 가장 적은 필요 현금(byCash) */
   function limitPrice(policy, complexes, grades, target, u) {
     var cands = [];
     complexes.forEach(function (c) {
-      var g = gradeOf(grades, c);
+      var g = u.gradeFor ? u.gradeFor(c) : gradeOf(grades, c);
       if (g === null || g === undefined || g >= target.grade) return;
       c.sizes.forEach(function (s) {
         if (!s.med || s.area < (u.minArea || 0) || !candidateOk(c, s, u)) return;
         var live = requiredCash(policy, c.sgg, s.med, s.area, { mode: "live", moving: u.moving, income: u.income, otherDebtPay: u.otherDebtPay, rate: u.rate });
         var gap = gapAllowed(policy, c.sgg) && s.jeonse ? requiredCash(policy, c.sgg, s.med, s.area, { mode: "gap", jeonse: s.jeonse }) : null;
-        cands.push({ c: c, s: s, grade: g, price: s.med, cash: live.cash, gapCash: gap ? gap.cash : null, low: s.n6 < 3 });
+        cands.push({ c: c, s: s, grade: g, est: !!c.gradeEst, price: s.med, cash: live.cash, gapCash: gap ? gap.cash : null, low: s.n6 < 3 });
       });
     });
     var mine = requiredCash(policy, target.sgg, target.price, target.area, { mode: "live", moving: u.moving, income: u.income, otherDebtPay: u.otherDebtPay, rate: u.rate });
@@ -227,7 +302,7 @@
   }
 
   var API = { loanLimit: loanLimit, acqTax: acqTax, brokerFee: brokerFee, requiredCash: requiredCash, effectivePolicy: effectivePolicy,
-    gapAllowed: gapAllowed, myFunds: myFunds, scenario: scenario, gradeOf: gradeOf, candidateOk: candidateOk, limitPrice: limitPrice, addMonths: addMonths, wonText: wonText,
+    gapAllowed: gapAllowed, myFunds: myFunds, scenario: scenario, gradeOf: gradeOf, candidateOk: candidateOk, estimateDongGrades: estimateDongGrades, limitPrice: limitPrice, addMonths: addMonths, wonText: wonText,
     annuityFactor: annuityFactor };
   if (typeof module !== "undefined" && module.exports) module.exports = API;
   else root.AptCalc = API;

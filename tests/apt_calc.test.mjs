@@ -91,3 +91,24 @@ test("한계 시세 후보 거르기: 표본·단지 규모·지역 시세", () 
   assert.equal(C.candidateOk(cheap, cheap.sizes[0], u), false);
   assert.equal(C.candidateOk(cheap, cheap.sizes[0], { filter: false }), true);
 });
+
+test("실거래로 급지 추정: 급지 동의 평당가 관계에 맞춘다", () => {
+  const mk = (umd, ppp, i) => ({ id: "11111|" + umd + "|" + i, sgg: "11111", umd, name: umd + i,
+    sizes: [{ area: 84, med: Math.round(ppp * 84 / 3.3058), n6: 6, n24: 30, t: Array(24).fill(1) }] });
+  const grades = [
+    { sgg: "11111", umd: "가동", name: "", grade: 1.5 },
+    { sgg: "11111", umd: "나동", name: "", grade: 2.0 },
+    { sgg: "11111", umd: "다동", name: "", grade: 2.5 },
+    { sgg: "11111", umd: "라동", name: "", grade: 3.0 },
+    { sgg: "11111", umd: "마동", name: "", grade: 3.5 },
+  ];
+  const cx = [mk("가동", 12000, 1), mk("나동", 9000, 1), mk("다동", 7000, 1), mk("라동", 5500, 1), mk("마동", 4300, 1),
+    mk("새동", 8000, 1), mk("적은동", 8000, 1)];
+  cx[6].sizes[0].n6 = 2;
+  const e = C.estimateDongGrades(grades, cx, { minTrades24: 20 });
+  assert.ok(e["11111|새동"], "새동 추정");
+  assert.ok(e["11111|새동"].grade > 2.0 && e["11111|새동"].grade < 2.5, String(e["11111|새동"].grade));
+  assert.equal(e["11111|적은동"], undefined);      // 거래 5건 미만은 추정 안 함
+  assert.equal(e["11111|가동"], undefined);        // 급지표에 있는 동은 그대로
+  assert.equal(e["11111|새동"].near.length, 3);
+});
