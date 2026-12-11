@@ -282,18 +282,22 @@ SAMPLE_COMPLEXES = [
 
 
 # 지역 지표 예시용 3.3㎡당 기본가(만원)와 월 거래 건수. 등급은 grades.csv의 구 기본 등급을 쓴다.
-SAMPLE_PPP = {1: 9500, 2: 7500, 3: 6000, 4: 4600, 5: 3400, 6: 2600, 7: 1900}
+SAMPLE_PPP = {1: 9500, 2: 7500, 3: 6000, 4: 4600, 5: 3400, 6: 2600, 7: 1900}  # 급지(소수점)의 정수 부분 기준
 
 
-def region_grades() -> dict[str, int]:
+def region_grades() -> dict[str, float]:
     out = {}
     try:
         for line in (DATA / "grades.csv").read_text(encoding="utf-8").splitlines()[1:]:
             if not line.strip() or line.startswith("#"):
                 continue
             c = (line.split(",") + ["", "", "", ""])[:4]
-            if c[0] and not c[1] and not c[2] and c[3].strip().isdigit():
-                out[c[0]] = int(c[3])
+            try:
+                g = float(c[3])
+            except ValueError:
+                continue
+            if c[0] and c[1] in ("", "*") and not c[2]:
+                out[c[0]] = g
     except OSError:
         pass
     return out
@@ -306,7 +310,7 @@ def sample_region_fill(end_ym: str, cfg: dict, codes: list[str]) -> list[dict]:
     months = months_back(end_ym, cfg.get("trade_months", 24))
     out = []
     for code in codes:
-        base = SAMPLE_PPP.get(g.get(code, 5), 3200) * rnd.uniform(0.9, 1.1)
+        base = SAMPLE_PPP.get(int(g.get(code, 5)), 3200) * rnd.uniform(0.9, 1.1)
         vol, trend = rnd.randint(25, 70), rnd.uniform(0.0, 0.25)
         for i, ym in enumerate(months):
             drift = 1 - trend + trend * i / (len(months) - 1)

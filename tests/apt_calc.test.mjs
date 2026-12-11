@@ -62,6 +62,10 @@ test("급지 찾기: 단지 > 동 > 구", () => {
   assert.equal(C.gradeOf(g, { sgg: "1", umd: "b", name: "Y" }), 4);
   assert.equal(C.gradeOf(g, { sgg: "1", umd: "a", name: "Y" }), 2);
   assert.equal(C.gradeOf(g, { sgg: "1", umd: "a", name: "X 아파트" }), 1);
+  // umd "*"(지도용 구 대표값)는 단지 급지로 쓰지 않는다.
+  const g2 = [{ sgg: "2", umd: "*", name: "", grade: 1.5 }, { sgg: "2", umd: "반포동", name: "", grade: 1.1 }];
+  assert.equal(C.gradeOf(g2, { sgg: "2", umd: "반포동", name: "A" }), 1.1);
+  assert.equal(C.gradeOf(g2, { sgg: "2", umd: "효창동", name: "B" }), null);
 });
 
 test("한계 시세: 상급지 중 최소 평형 이상에서 가장 싼 곳", () => {

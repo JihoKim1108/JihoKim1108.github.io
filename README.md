@@ -16,7 +16,7 @@
 |---|---|---|
 | `apt/data/market.json` | 단지·평형별 6개월 중위 시세, 거래량, 전세 중위, 월별 중위 | `scripts/apt_collect.py`가 매주 생성 |
 | `apt/data/config.json` | 단지까지 집계할 지역(`regions`), 전국 지도에 지표를 낼 지역(`map_regions`, LAWD_CD), 기준 단지 5곳 | 직접 |
-| `apt/data/grades.csv` | 급지 등급표(단지 → 동 → 구 순서로 찾음) | 직접 |
+| `apt/data/grades.csv` | 급지표(실무에서 쓰는 소수점 급지, 동 단위. 단지 → 동 → 구 전체 순서로 찾음. umd `*`는 지도용 구 대표값) | 블라인드 급지표(2026년 5월)를 옮김 |
 | `apt/data/policy.json` | 지역별 토허·조정·투기과열, 대출 규칙 | 정책 발표 때 직접 |
 | `apt/calc.js` | 대출 한도, 취득세, 중개보수, 필요 현금, 한계 시세, 시나리오 | |
 | `apt/app.js`, `apt/apt.css` | 화면 | |
