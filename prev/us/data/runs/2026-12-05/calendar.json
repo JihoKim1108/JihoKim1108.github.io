@@ -1,0 +1,69 @@
+{
+  "checked_on": "2026-12-06",
+  "upcoming": [
+    {
+      "id": "fomc-2026-12-09",
+      "date_et": "2026-12-09",
+      "time_et": null,
+      "event_ko": "FOMC 통화정책 결정(12/08~09일 회의)",
+      "category": "통화정책",
+      "related_anchor_ids": [
+        "fed_upper",
+        "ust2y"
+      ],
+      "source_url": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+      "note_ko": "2일 회의 둘째 날(결정·성명일). 발표 시각은 일정표에 없음 · 경제전망(SEP) 포함",
+      "date_kst": null,
+      "time_kst": null,
+      "when_ko": "미국 동부 12/9(수) · 발표 시각 미기재",
+      "prior": [
+        {
+          "anchor_id": "fed_upper",
+          "label_ko": "기준금리 상단",
+          "display": "4.00%",
+          "obs_date": "2026-12-04"
+        },
+        {
+          "anchor_id": "ust2y",
+          "label_ko": "미 국채 2년",
+          "display": "4.86%",
+          "obs_date": "2026-12-03"
+        }
+      ]
+    },
+    {
+      "id": "cpi-2026-12-10",
+      "date_et": "2026-12-10",
+      "time_et": "08:30",
+      "event_ko": "미국 소비자물가(CPI) 2026년 11월분",
+      "category": "물가",
+      "related_anchor_ids": [
+        "cpi_mom",
+        "core_cpi_mom",
+        "cpi_yoy",
+        "core_cpi_yoy"
+      ],
+      "source_url": "https://www.bls.gov/schedule/news_release/cpi.htm",
+      "period": "2026-11",
+      "date_kst": "2026-12-10",
+      "time_kst": "22:30",
+      "when_ko": "12/10(목) 22:30 KST",
+      "prior": [
+        {
+          "anchor_id": "cpi_mom",
+          "label_ko": "CPI 전월비",
+          "display": "+0.4%",
+          "obs_date": "2026-10-01"
+        },
+        {
+          "anchor_id": "core_cpi_mom",
+          "label_ko": "근원 CPI 전월비",
+          "display": "+0.3%",
+          "obs_date": "2026-10-01"
+        }
+      ]
+    }
+  ],
+  "horizon_warning": null,
+  "last_date": "2027-12-22"
+}

@@ -1,0 +1,394 @@
+{
+  "r1": {
+    "n": 7,
+    "mean": -1.0,
+    "median": -1.0,
+    "stdev": 1.51,
+    "min": -3,
+    "max": 2,
+    "range": 5
+  },
+  "r3": {
+    "n": 7,
+    "mean": -1.0,
+    "median": -1.0,
+    "stdev": 1.07,
+    "min": -2,
+    "max": 1,
+    "range": 3
+  },
+  "r1_scores": {
+    "yardeni": 2,
+    "sonders": 0,
+    "mauboussin": -1,
+    "elerian": -2,
+    "marks": -1,
+    "dalio": -3,
+    "grantham": -2
+  },
+  "r3_scores": {
+    "yardeni": 1,
+    "sonders": 0,
+    "mauboussin": -1,
+    "elerian": -2,
+    "marks": -1,
+    "dalio": -2,
+    "grantham": -2
+  },
+  "drift": {
+    "per_agent": {
+      "yardeni": -1,
+      "sonders": 0,
+      "mauboussin": 0,
+      "elerian": 0,
+      "marks": 0,
+      "dalio": 1,
+      "grantham": 0
+    },
+    "n_changed": 2,
+    "mean_abs_shift": 0.29,
+    "mean_shift": 0.0
+  },
+  "stance_label_ko": "방어 우위",
+  "agreement": {
+    "agents": [
+      "yardeni",
+      "sonders",
+      "mauboussin",
+      "elerian",
+      "marks",
+      "dalio",
+      "grantham"
+    ],
+    "matrix": {
+      "yardeni": {
+        "yardeni": 1.0,
+        "sonders": 0.9,
+        "mauboussin": 0.05,
+        "elerian": -0.3,
+        "marks": 0.3,
+        "dalio": -0.3,
+        "grantham": -0.05
+      },
+      "sonders": {
+        "yardeni": 0.9,
+        "sonders": 1.0,
+        "mauboussin": 0.4,
+        "elerian": 0.55,
+        "marks": 0.4,
+        "dalio": 0.05,
+        "grantham": 0.05
+      },
+      "mauboussin": {
+        "yardeni": 0.05,
+        "sonders": 0.4,
+        "mauboussin": 1.0,
+        "elerian": 0.4,
+        "marks": 1.0,
+        "dalio": 0.4,
+        "grantham": 0.9
+      },
+      "elerian": {
+        "yardeni": -0.3,
+        "sonders": 0.55,
+        "mauboussin": 0.4,
+        "elerian": 1.0,
+        "marks": 0.4,
+        "dalio": 1.0,
+        "grantham": 1.0
+      },
+      "marks": {
+        "yardeni": 0.3,
+        "sonders": 0.4,
+        "mauboussin": 1.0,
+        "elerian": 0.4,
+        "marks": 1.0,
+        "dalio": 0.15,
+        "grantham": 0.9
+      },
+      "dalio": {
+        "yardeni": -0.3,
+        "sonders": 0.05,
+        "mauboussin": 0.4,
+        "elerian": 1.0,
+        "marks": 0.15,
+        "dalio": 1.0,
+        "grantham": 0.5
+      },
+      "grantham": {
+        "yardeni": -0.05,
+        "sonders": 0.05,
+        "mauboussin": 0.9,
+        "elerian": 1.0,
+        "marks": 0.9,
+        "dalio": 0.5,
+        "grantham": 1.0
+      }
+    },
+    "rule": "explicit(a,b) = mean of a's view of b and b's view of a, where agrees_with = +1,\n    disagrees_with = -1, not mentioned = 0.\n    proximity(a,b) = 1 - 2 * |score_a - score_b| / max_distance   (max_distance=10)\n    M = (1 - w) * explicit + w * proximity, w = distance_weight (0.5). Diagonal = 1.",
+    "most_aligned": [
+      [
+        "elerian",
+        "grantham",
+        1.0
+      ],
+      [
+        "elerian",
+        "dalio",
+        1.0
+      ],
+      [
+        "mauboussin",
+        "marks",
+        1.0
+      ]
+    ],
+    "most_opposed": [
+      [
+        "yardeni",
+        "elerian",
+        -0.3
+      ],
+      [
+        "yardeni",
+        "dalio",
+        -0.3
+      ],
+      [
+        "yardeni",
+        "grantham",
+        -0.05
+      ]
+    ]
+  },
+  "ranking_r1": [
+    "yardeni",
+    "sonders",
+    "mauboussin",
+    "marks",
+    "elerian",
+    "grantham",
+    "dalio"
+  ],
+  "ranking_r3": [
+    "yardeni",
+    "sonders",
+    "mauboussin",
+    "marks",
+    "elerian",
+    "dalio",
+    "grantham"
+  ],
+  "assets": {
+    "us_equity": {
+      "short": {
+        "counts": {
+          "확대": 0,
+          "중립": 5,
+          "축소": 0
+        },
+        "abstain": 2,
+        "voters": 5,
+        "enough": true,
+        "plurality": "중립",
+        "by_agent": {
+          "yardeni": "중립",
+          "sonders": "중립",
+          "mauboussin": "중립",
+          "elerian": "중립",
+          "marks": "기권",
+          "dalio": "중립",
+          "grantham": "기권"
+        }
+      },
+      "mid": {
+        "counts": {
+          "확대": 1,
+          "중립": 3,
+          "축소": 3
+        },
+        "abstain": 0,
+        "voters": 7,
+        "enough": true,
+        "plurality": null,
+        "by_agent": {
+          "yardeni": "확대",
+          "sonders": "중립",
+          "mauboussin": "축소",
+          "elerian": "축소",
+          "marks": "중립",
+          "dalio": "중립",
+          "grantham": "축소"
+        }
+      }
+    },
+    "ust_long": {
+      "short": {
+        "counts": {
+          "확대": 0,
+          "중립": 2,
+          "축소": 2
+        },
+        "abstain": 3,
+        "voters": 4,
+        "enough": true,
+        "plurality": null,
+        "by_agent": {
+          "yardeni": "중립",
+          "sonders": "축소",
+          "mauboussin": "기권",
+          "elerian": "중립",
+          "marks": "기권",
+          "dalio": "축소",
+          "grantham": "기권"
+        }
+      },
+      "mid": {
+        "counts": {
+          "확대": 0,
+          "중립": 5,
+          "축소": 2
+        },
+        "abstain": 0,
+        "voters": 7,
+        "enough": true,
+        "plurality": "중립",
+        "by_agent": {
+          "yardeni": "중립",
+          "sonders": "중립",
+          "mauboussin": "중립",
+          "elerian": "축소",
+          "marks": "중립",
+          "dalio": "축소",
+          "grantham": "중립"
+        }
+      }
+    },
+    "cash_short": {
+      "short": {
+        "counts": {
+          "확대": 3,
+          "중립": 1,
+          "축소": 0
+        },
+        "abstain": 3,
+        "voters": 4,
+        "enough": true,
+        "plurality": "확대",
+        "by_agent": {
+          "yardeni": "중립",
+          "sonders": "확대",
+          "mauboussin": "기권",
+          "elerian": "확대",
+          "marks": "기권",
+          "dalio": "확대",
+          "grantham": "기권"
+        }
+      },
+      "mid": {
+        "counts": {
+          "확대": 5,
+          "중립": 2,
+          "축소": 0
+        },
+        "abstain": 0,
+        "voters": 7,
+        "enough": true,
+        "plurality": "확대",
+        "by_agent": {
+          "yardeni": "중립",
+          "sonders": "중립",
+          "mauboussin": "확대",
+          "elerian": "확대",
+          "marks": "확대",
+          "dalio": "확대",
+          "grantham": "확대"
+        }
+      }
+    },
+    "hy_credit": {
+      "short": {
+        "counts": {
+          "확대": 0,
+          "중립": 4,
+          "축소": 0
+        },
+        "abstain": 3,
+        "voters": 4,
+        "enough": true,
+        "plurality": "중립",
+        "by_agent": {
+          "yardeni": "중립",
+          "sonders": "중립",
+          "mauboussin": "기권",
+          "elerian": "중립",
+          "marks": "기권",
+          "dalio": "중립",
+          "grantham": "기권"
+        }
+      },
+      "mid": {
+        "counts": {
+          "확대": 0,
+          "중립": 4,
+          "축소": 3
+        },
+        "abstain": 0,
+        "voters": 7,
+        "enough": true,
+        "plurality": "중립",
+        "by_agent": {
+          "yardeni": "중립",
+          "sonders": "중립",
+          "mauboussin": "축소",
+          "elerian": "축소",
+          "marks": "중립",
+          "dalio": "축소",
+          "grantham": "중립"
+        }
+      }
+    },
+    "usd": {
+      "short": {
+        "counts": {
+          "확대": 0,
+          "중립": 1,
+          "축소": 0
+        },
+        "abstain": 6,
+        "voters": 1,
+        "enough": false,
+        "plurality": null,
+        "by_agent": {
+          "yardeni": "기권",
+          "sonders": "기권",
+          "mauboussin": "기권",
+          "elerian": "중립",
+          "marks": "기권",
+          "dalio": "기권",
+          "grantham": "기권"
+        }
+      },
+      "mid": {
+        "counts": {
+          "확대": 0,
+          "중립": 3,
+          "축소": 0
+        },
+        "abstain": 4,
+        "voters": 3,
+        "enough": true,
+        "plurality": "중립",
+        "by_agent": {
+          "yardeni": "기권",
+          "sonders": "기권",
+          "mauboussin": "기권",
+          "elerian": "중립",
+          "marks": "기권",
+          "dalio": "중립",
+          "grantham": "중립"
+        }
+      }
+    }
+  }
+}

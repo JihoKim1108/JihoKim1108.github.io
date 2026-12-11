@@ -1,0 +1,364 @@
+{
+  "output": {
+    "regime_label_ko": "금리 주도 긴축 재가격 속 이익 견조 국면(방어 우위)",
+    "consensus": [
+      {
+        "title_ko": "높은 실질금리와 얇은 위험 프리미엄 탓에 중기적으로 현금·단기채의 상대 매력이 크다",
+        "detail_ko": "10년 실질금리는 2.95%, 주식 위험 프리미엄 대용치는 2.76%p다. 선행 P/E 17.5배가 5년 평균 19.7배보다 낮아도 높은 할인율 환경에서는 그 차이를 안전마진으로 보기 어렵다. 2년물 4.86%가 기준금리 상단 4.00%를 웃돌아 단기 자산의 보상이 두껍다. 이 축을 받치는 위원들은 중기 현금·단기채 확대에 뜻을 같이한다.",
+        "supporting_agents": [
+          "mauboussin",
+          "marks",
+          "grantham",
+          "elerian",
+          "dalio"
+        ]
+      },
+      {
+        "title_ko": "침체 위험은 낮고 경계의 근거는 성장이 아니라 금리다",
+        "detail_ko": "실질 GDP 4.3%, 실업률 4.0%, 청구 4주 평균 194,000건은 실물 체력이 유지된다는 하드 데이터다. 하이일드 스프레드는 1주 −29bp 좁혀졌고 VIX는 18.46으로 내려 신용·변동성 스트레스 신호는 없다. 비농업 고용 −6천 명만으로 추세 전환을 판정하지 않는다. 경계를 두는 위원들도 그 근거를 침체가 아니라 할인율과 정책 경로에 둔다.",
+        "supporting_agents": [
+          "yardeni",
+          "sonders",
+          "marks",
+          "mauboussin",
+          "grantham",
+          "elerian"
+        ]
+      }
+    ],
+    "conflicts": [
+      {
+        "axis_title_ko": "중기 주식: 이익 성장이 금리 부담을 이기는가",
+        "side_a_agents": [
+          "yardeni",
+          "sonders"
+        ],
+        "side_b_agents": [
+          "elerian",
+          "grantham",
+          "mauboussin"
+        ],
+        "detail_ko": "A 진영은 선행 EPS 4주 +1.6%, 분기 EPS 증가율 +29.5%, EPS 상회 비율 85%를 근거로 이익이 할인율 상승을 상쇄한다고 본다. B 진영은 실질금리 2.95%와 위험 프리미엄 대용치 2.76%p가 중기 기대수익을 낮추고, +29.5%라는 높은 기대가 하향 수정 위험을 남긴다고 본다. 이익 수정 방향이 위를 향하는 동안에는 A의 근거가 데이터로 확인되지만, 금리가 더 오르면 B의 논리가 우세해진다."
+      },
+      {
+        "axis_title_ko": "장기금리 상승의 성격: 구조적 기간 프리미엄인가, 관리 가능한 재가격인가",
+        "side_a_agents": [
+          "dalio"
+        ],
+        "side_b_agents": [
+          "yardeni",
+          "marks"
+        ],
+        "detail_ko": "달리오 에이전트는 10년물 5.08%, 30년물 5.42%, 실질금리 2.95%를 부채 사이클 후반의 자금 비용 압력으로 보고 장기채를 축소한다. 야데니 에이전트와 막스 에이전트는 기대인플레이션 2.11%, 스프레드 1주 −29bp, 2년물과 10년물이 거의 같은 폭(+25bp, +23bp)으로 오른 점을 들어 정책 기대 재조정이지 구조적 붕괴 신호는 아니라고 본다. 커브 10년-2년은 0.22%p로 기간 프리미엄이 크게 벌어지지 않았기 때문에 B 쪽 근거가 더 앵커에 충실하다."
+      }
+    ],
+    "short_term": {
+      "title_ko": "FOMC와 CPI를 앞둔 금리 민감 구간",
+      "detail_ko": "2년물이 1주 +25bp, 10년물이 1주 +23bp 오르며 12/9 FOMC 인상을 가격에 넣었다. 반면 S&P 500은 1주 +3.1%, VIX는 1주 −8.34로 안도 랠리가 진행됐다. 단기 방향은 12/10 CPI의 근원 전월비가 정한다. 근원 물가가 재가속하면 10년물 5.2%대 진입과 주식 재조정이 겹친다. 주식·신용은 중립, 현금·단기채는 확대로 둔다.",
+      "tag_ko": "이벤트 대기·중립"
+    },
+    "mid_term": {
+      "title_ko": "이익은 버티지만 할인율이 상단을 막는 방어 우위",
+      "detail_ko": "선행 EPS 상향과 실질 GDP 4.3%가 하방을 받치지만, 근원 PCE 3.3%가 연준을 인상 쪽에 묶어 실질금리 2.95%가 유지된다. 위험 프리미엄 대용치 2.76%p로는 주식이 현금 대비 보상을 크게 기대하기 어렵다. 중기 주식은 중립, 현금·단기채는 확대, 장기채·하이일드는 중립으로 본다. 선행 EPS 4주 변화가 마이너스로 돌면 주식을 축소로 낮춘다.",
+      "tag_ko": "방어 우위·현금 선호"
+    },
+    "watchlist": [
+      {
+        "title_ko": "10년물 5.2% 돌파",
+        "anchor_id": "ust10y",
+        "op": ">=",
+        "threshold": 5.2,
+        "why_ko": "기간 프리미엄이 재확대되면 주식 밸류에이션과 장기채가 동시에 압박받고, 여러 위원의 반증 조건이 이 구간에 몰려 있다."
+      },
+      {
+        "title_ko": "근원 CPI 재가속",
+        "anchor_id": "core_cpi_mom",
+        "op": ">=",
+        "threshold": 0.4,
+        "why_ko": "근원 물가가 다시 오르면 연준 인상이 일회성이 아니라 경로가 되고 단기금리와 할인율 부담이 커진다."
+      },
+      {
+        "title_ko": "하이일드 스프레드 4.0%p 확대",
+        "anchor_id": "hy_oas",
+        "op": ">=",
+        "threshold": 4.0,
+        "why_ko": "금리 상승이 신용 스트레스로 번지는지 판정하는 기준이다. 지금까지는 신용이 안정돼 있어 경계가 약한 수준에 머문다."
+      },
+      {
+        "title_ko": "청구 4주 평균 상승",
+        "anchor_id": "claims_4wk",
+        "op": ">=",
+        "threshold": 230000.0,
+        "why_ko": "낮은 청구건수는 침체 위험이 낮다는 합의의 핵심 근거다. 청구가 오르면 고용 −6천 명이 노이즈가 아니라 추세 전환이 된다."
+      },
+      {
+        "title_ko": "선행 EPS 하향 전환",
+        "anchor_id": "fwd_eps_chg_4w_pct",
+        "op": "<",
+        "threshold": 0.0,
+        "why_ko": "이익 수정 상향은 낙관 진영의 유일한 강한 근거다. 마이너스로 돌면 중기 주식 시각을 축소로 낮춘다."
+      }
+    ],
+    "what_would_change_view_ko": "방어 쪽으로 더 기우는 조건: 10년물 5.2% 이상, 근원 CPI 전월비 +0.4% 이상, 하이일드 스프레드 4.0%p 이상, 선행 EPS 4주 변화 마이너스 전환. 이 중 하나라도 나오면 주식과 신용을 축소로 낮춘다. 위험선호 쪽으로 돌리는 조건: 10년 실질금리가 2.2% 아래로 내려와 위험 프리미엄이 두꺼워지거나, 2년물이 4.0% 아래로 내려가 현금의 금리 이점이 줄어드는 것이다.",
+    "one_line_summary_ko": "이익과 고용은 버티지만 근원 PCE 3.3%와 실질금리 2.95%가 주식 상단을 막는 방어 우위 국면이다. FOMC와 CPI를 앞두고 현금·단기채를 우위에 두고, 주식·신용·장기채는 중립으로 본다.",
+    "asset_calls": [
+      {
+        "asset": "us_equity",
+        "horizon": "short",
+        "view": "중립",
+        "rationale_ko": "1주 +3.1% 반등과 VIX 18.46의 안도가 있지만, FOMC와 CPI를 앞두고 10년물 5.08%가 상단을 막는다.",
+        "majority_note_ko": "",
+        "trigger": {
+          "anchor_id": "ust10y",
+          "op": ">=",
+          "threshold": 5.2,
+          "new_view": "축소",
+          "meaning_ko": "10년물이 5.2% 이상이면 금리 압박이 밸류에이션을 누르는 단계로 넘어간 것이다."
+        }
+      },
+      {
+        "asset": "us_equity",
+        "horizon": "mid",
+        "view": "중립",
+        "rationale_ko": "위험 프리미엄 대용치 2.76%p는 얇지만, 선행 EPS 4주 +1.6% 상향과 5년 평균보다 낮은 17.5배 배수가 하방을 받친다. 이익 수정이 위를 향하는 동안에는 축소 근거가 확정되지 않는다.",
+        "majority_note_ko": "확대 1, 중립 3, 축소 3으로 다수가 없다. 축소 진영의 금리 논거는 타당하지만 이익 수정 방향이라는 실측 데이터가 반대를 가리키므로 중립으로 두고, 이익 하향 전환을 축소 조건으로 건다.",
+        "trigger": {
+          "anchor_id": "fwd_eps_chg_4w_pct",
+          "op": "<",
+          "threshold": 0.0,
+          "new_view": "축소",
+          "meaning_ko": "선행 EPS가 4주 기준 하향으로 돌면 금리 부담을 상쇄하던 이익 버팀목이 사라진 것이다."
+        }
+      },
+      {
+        "asset": "ust_long",
+        "horizon": "short",
+        "view": "중립",
+        "rationale_ko": "인상 기대는 2년물 4.86%에 이미 상당 부분 반영됐고 기대인플레이션 2.11%는 안정적이어서 추가 급락 베팅의 근거가 약하다. 다만 근원 물가 재가속 위험 때문에 확대 근거도 없다.",
+        "majority_note_ko": "중립 2, 축소 2로 다수가 없다. 2년물과 10년물이 비슷한 폭으로 올라 장기물 고유의 약세 근거가 약하다는 막스 에이전트의 지적을 받아들여 중립으로 둔다.",
+        "trigger": {
+          "anchor_id": "ust10y",
+          "op": ">=",
+          "threshold": 5.2,
+          "new_view": "축소",
+          "meaning_ko": "10년물이 5.2% 이상이면 기간 프리미엄 확대가 단기 추세가 된 것이다."
+        }
+      },
+      {
+        "asset": "ust_long",
+        "horizon": "mid",
+        "view": "중립",
+        "rationale_ko": "10년물 5.08%는 높은 캐리를 주지만 근원 PCE 3.3%가 인하 전환을 막아 가격 상승 여지도 제한된다.",
+        "majority_note_ko": "",
+        "trigger": {
+          "anchor_id": "ust10y",
+          "op": ">=",
+          "threshold": 5.3,
+          "new_view": "축소",
+          "meaning_ko": "10년물이 5.3% 이상이면 구조적 기간 프리미엄 상승 논거가 맞은 것이다."
+        }
+      },
+      {
+        "asset": "cash_short",
+        "horizon": "short",
+        "view": "확대",
+        "rationale_ko": "2년물 4.86%가 기준금리 상단 4.00%를 크게 웃돌아 이벤트 위험 구간에서 단기 자산의 보상이 두껍다.",
+        "majority_note_ko": "",
+        "trigger": {
+          "anchor_id": "ust2y",
+          "op": "<",
+          "threshold": 4.5,
+          "new_view": "중립",
+          "meaning_ko": "2년물이 4.5% 아래로 내려가면 인상 기대가 후퇴해 현금 우위가 줄어든 것이다."
+        }
+      },
+      {
+        "asset": "cash_short",
+        "horizon": "mid",
+        "view": "확대",
+        "rationale_ko": "실질금리 2.95% 아래에서 위험 프리미엄 대용치 2.76%p로는 주식이 단기 금리 대비 충분히 보상하지 못한다.",
+        "majority_note_ko": "",
+        "trigger": {
+          "anchor_id": "ust2y",
+          "op": "<",
+          "threshold": 4.0,
+          "new_view": "중립",
+          "meaning_ko": "2년물이 4.0% 아래로 내려가면 현금의 금리 이점이 줄어든 것이다."
+        }
+      },
+      {
+        "asset": "hy_credit",
+        "horizon": "short",
+        "view": "중립",
+        "rationale_ko": "스프레드가 1주 −29bp 좁혀졌지만 4주 변화가 0bp라 추세 개선이 아닌 되돌림이다. 청구건수가 낮아 부실 확산 신호도 없다.",
+        "majority_note_ko": "",
+        "trigger": {
+          "anchor_id": "hy_oas",
+          "op": ">=",
+          "threshold": 4.0,
+          "new_view": "축소",
+          "meaning_ko": "스프레드가 4.0%p 이상이면 금리 충격이 신용으로 번진 것이다."
+        }
+      },
+      {
+        "asset": "hy_credit",
+        "horizon": "mid",
+        "view": "중립",
+        "rationale_ko": "3.48%p 수준은 보상이 얇지만 GDP 4.3%와 낮은 청구건수가 부실 위험을 누른다. 그래서 확대도 축소도 근거가 부족하다.",
+        "majority_note_ko": "",
+        "trigger": {
+          "anchor_id": "hy_oas",
+          "op": ">=",
+          "threshold": 4.5,
+          "new_view": "축소",
+          "meaning_ko": "스프레드가 4.5%p 이상이면 신용 스트레스가 수준 문제로 넘어간 것이다."
+        }
+      },
+      {
+        "asset": "usd",
+        "horizon": "short",
+        "view": "판단 보류",
+        "rationale_ko": "판단에 참여한 위원이 1명뿐이고 달러지수는 관측일이 11/27로 FOMC 전후 움직임을 반영하지 못한다.",
+        "majority_note_ko": "참여 위원이 엘 에리언 에이전트 1명이라 다수가 형성되지 않았다. 근거가 부족하므로 판단을 보류한다.",
+        "trigger": {
+          "anchor_id": "usd_broad",
+          "op": ">",
+          "threshold": 126.0,
+          "new_view": "확대",
+          "meaning_ko": "달러지수가 126을 넘으면 인상 기대가 달러 강세로 이어진 것이다."
+        }
+      },
+      {
+        "asset": "usd",
+        "horizon": "mid",
+        "view": "중립",
+        "rationale_ko": "인상 기대와 높은 실질금리는 달러를 받치지만, 장기금리 상승에도 달러 강세가 뚜렷하게 동반되지 않아 방향을 정할 근거가 없다.",
+        "majority_note_ko": "",
+        "trigger": {
+          "anchor_id": "usd_broad",
+          "op": "<",
+          "threshold": 118.0,
+          "new_view": "축소",
+          "meaning_ko": "달러지수가 118 아래로 내려가면서 장기금리가 높으면 통화 약세와 금리 상승이 겹치는 국면이다."
+        }
+      }
+    ],
+    "event_scenarios": [
+      {
+        "event_id": "fomc-2026-12-09",
+        "branches": [
+          {
+            "label": "A",
+            "anchor_id": "fed_upper",
+            "op": ">=",
+            "threshold": 4.5,
+            "outcome_ko": "50bp 이상 인상은 시장 기대보다 매파적인 긴축 가속으로, 할인율 부담이 주식과 장기채에 동시에 실린다.",
+            "changes": [
+              {
+                "asset": "us_equity",
+                "horizon": "short",
+                "new_view": "축소"
+              },
+              {
+                "asset": "ust_long",
+                "horizon": "short",
+                "new_view": "축소"
+              }
+            ]
+          },
+          {
+            "label": "B",
+            "anchor_id": "fed_upper",
+            "op": "<=",
+            "threshold": 4.0,
+            "outcome_ko": "동결은 가격에 반영된 인상 기대가 되돌려진다는 뜻으로, 단기·장기 금리가 내려간다.",
+            "changes": [
+              {
+                "asset": "ust_long",
+                "horizon": "short",
+                "new_view": "확대"
+              },
+              {
+                "asset": "cash_short",
+                "horizon": "short",
+                "new_view": "중립"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "event_id": "cpi-2026-12-10",
+        "branches": [
+          {
+            "label": "A",
+            "anchor_id": "core_cpi_mom",
+            "op": ">=",
+            "threshold": 0.4,
+            "outcome_ko": "근원 물가 재가속은 인상이 일회성이 아닌 경로라는 뜻으로, 장기금리와 주식 밸류에이션을 압박한다.",
+            "changes": [
+              {
+                "asset": "us_equity",
+                "horizon": "short",
+                "new_view": "축소"
+              },
+              {
+                "asset": "ust_long",
+                "horizon": "short",
+                "new_view": "축소"
+              }
+            ]
+          },
+          {
+            "label": "B",
+            "anchor_id": "core_cpi_mom",
+            "op": "<=",
+            "threshold": 0.2,
+            "outcome_ko": "근원 물가 둔화는 추가 인상 압력을 낮춰 장기금리 하락 여지를 연다.",
+            "changes": [
+              {
+                "asset": "ust_long",
+                "horizon": "short",
+                "new_view": "확대"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "checks": {
+    "consensus": [
+      {
+        "title_ko": "높은 실질금리와 얇은 위험 프리미엄 탓에 중기적으로 현금·단기채의 상대 매력이 크다",
+        "problems": [],
+        "verified": true
+      },
+      {
+        "title_ko": "침체 위험은 낮고 경계의 근거는 성장이 아니라 금리다",
+        "problems": [],
+        "verified": true
+      }
+    ],
+    "conflicts": [
+      {
+        "axis_title_ko": "중기 주식: 이익 성장이 금리 부담을 이기는가",
+        "problems": [],
+        "verified": true
+      },
+      {
+        "axis_title_ko": "장기금리 상승의 성격: 구조적 기간 프리미엄인가, 관리 가능한 재가격인가",
+        "problems": [],
+        "verified": true
+      }
+    ],
+    "numbers": {
+      "regenerations": 0,
+      "initial_violations": 0,
+      "final_violations": [],
+      "quotes_removed": [],
+      "semantic_problems": []
+    },
+    "model_used": "opus"
+  }
+}

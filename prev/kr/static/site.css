@@ -1,0 +1,89 @@
+/* kr-analyst-weekly — 한국 리포트 전용 구성요소. research-ui v2 토큰만 쓴다(자체 색 없음). */
+:root { --acc: var(--ru-chart-1); --b: var(--ru-chart-2); --rule: var(--ru-grid); --mute: var(--ru-text-2);
+  --ink: var(--ru-text); --bg: var(--ru-bg); --soft: var(--ru-surface-2); }
+.kr-sec { scroll-margin-top: calc(var(--ru-header-h) + 12px); }
+.kr-sec .ru-body p, .kr-sec .ru-body li { margin: 0 0 var(--ru-s3); }
+.kr-sec .ru-body h3 { font-size: var(--ru-fs-16); }
+.kind { font-size: var(--ru-fs-12); color: var(--ru-accent); font-weight: 700; margin-right: 6px; }
+.kr-charts { grid-template-columns: minmax(0, 1fr) !important; margin: var(--ru-s4) 0; }
+.kr-heat .kr-bench td { font-weight: 700; }
+.kr-missing td { color: var(--ru-text-2); }
+.kr-when { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.kr-archive { list-style: none; padding: 0; margin: 0; }
+.kr-archive li { padding: 8px 0; border-bottom: 1px solid var(--ru-border); }
+.ru-limits ul { margin: var(--ru-s2) 0 0; padding-left: 1.1em; }
+.ru-limits li { margin-bottom: var(--ru-s2); }
+
+/* 지표 탐색기(JS 차트) */
+.ctl { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; margin: 14px 0; }
+.ctl > span { font-size: var(--ru-fs-12); color: var(--mute); }
+.seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.btn { font: inherit; font-size: var(--ru-fs-14); min-height: 44px; padding: 4px 14px; border: 1px solid var(--ru-border);
+  background: var(--ru-surface); color: var(--ink); border-radius: 22px; cursor: pointer; }
+.btn:hover { border-color: var(--acc); }
+.btn:focus-visible, .efig:focus-visible, .sp:focus-visible { outline: 2px solid var(--ru-focus, var(--acc)); outline-offset: 2px; }
+.btn[aria-pressed=true] { border-color: var(--acc); background: var(--soft); font-weight: 600; }
+.btn em { font-style: normal; font-size: 11px; font-weight: 700; color: var(--ru-bg); border-radius: 9px; padding: 0 6px; margin-right: 6px; }
+.btn[disabled] { opacity: .45; cursor: not-allowed; }
+.cat { margin: 10px 0 4px; font-size: var(--ru-fs-12); color: var(--mute); }
+.efig { position: relative; height: clamp(300px, 44vw, 430px); touch-action: pan-y; }
+.efig > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+#etip { position: absolute; top: 8px; background: var(--ru-surface-2); color: var(--ink); border: 1px solid var(--ru-border);
+  font-size: 13px; line-height: 1.5; padding: 8px 10px; border-radius: var(--ru-radius); pointer-events: none; white-space: nowrap; display: none; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 12px; margin: 14px 0 6px; }
+.st { border-top: 3px solid; padding: 10px 0; }
+.st b { font-size: var(--ru-fs-22); white-space: nowrap; }
+.st dl { display: grid; grid-template-columns: auto auto; gap: 2px 14px; margin: 6px 0 0; font-size: var(--ru-fs-14); justify-content: start; }
+.st dt { color: var(--mute); } .st dd { margin: 0; white-space: nowrap; }
+.st .cap { font-size: var(--ru-fs-12); color: var(--mute); margin-top: 6px; }
+.kgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(155px, 1fr)); border-top: 1px solid var(--ru-border); margin-top: 10px; }
+.sp { font: inherit; text-align: left; background: transparent; color: var(--ink); border: 0; border-bottom: 1px solid var(--ru-border);
+  padding: 10px 10px 8px 0; cursor: pointer; min-height: 44px; }
+.sp:hover .sn { color: var(--acc); }
+.sn { font-size: var(--ru-fs-12); display: block; } .sv { font-size: var(--ru-fs-14); font-weight: 600; }
+.sc { font-size: var(--ru-fs-12); margin-left: 6px; } .sc.up { color: var(--ru-up); } .sc.dn { color: var(--ru-down); }
+.sp svg { display: block; width: 100%; height: 30px; margin-top: 4px; }
+@media (max-width: 640px) {
+  .seg { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-block: 2px; }
+  .seg::-webkit-scrollbar { display: none; }
+  .seg .btn { flex: none; }
+  .ctl { display: block; } .ctl > span { display: block; margin-bottom: 6px; }
+}
+@media print { .ctl, .efig, .stats, .kgrid, #sec-explore { display: none; } }
+
+/* KPI 카드의 변동 줄은 좁은 칸에서 잘리지 않게 줄바꿈을 허용한다 */
+.ru-kpi .ru-chg { white-space: normal; overflow-wrap: anywhere; }
+
+/* 섹터 로테이션 히트맵: 칸 배경 = 코스피 대비 초과수익(한국식: 빨강 앞섬 / 파랑 뒤짐), 글자는 본문색 */
+.kr-heat-h { font-size: var(--ru-fs-16); margin: var(--ru-s5) 0 var(--ru-s1); }
+.kr-heat th[scope="row"] { font-weight: 600; text-align: left; white-space: nowrap; }
+.kr-heat td.hm { position: relative; color: var(--ru-text); vertical-align: middle; line-height: 1.25; font-weight: 600; }   /* .ru-sr가 표 스크롤 영역 안에 갇히도록 */
+.kr-heat-ctl { margin: var(--ru-s2) 0; }
+/* 보기 전환: 한 칸에 숫자 하나만 보이고, 칸 색은 보이는 숫자를 따른다(JS 없으면 코스피 대비 보기) */
+.kr-heatbox[data-mode=ex] .hm-r, .kr-heatbox[data-mode=ex] .hm-l-rt,
+.kr-heatbox[data-mode=rt] .hm-x, .kr-heatbox[data-mode=rt] .hm-l-ex { display: none; }
+.kr-heatbox[data-mode=ex] td.ex-up1, .kr-heatbox[data-mode=rt] td.rt-up1 { background: color-mix(in srgb, var(--ru-up) 14%, transparent); }
+.kr-heatbox[data-mode=ex] td.ex-up2, .kr-heatbox[data-mode=rt] td.rt-up2 { background: color-mix(in srgb, var(--ru-up) 26%, transparent); }
+.kr-heatbox[data-mode=ex] td.ex-up3, .kr-heatbox[data-mode=rt] td.rt-up3 { background: color-mix(in srgb, var(--ru-up) 40%, transparent); }
+.kr-heatbox[data-mode=ex] td.ex-dn1, .kr-heatbox[data-mode=rt] td.rt-dn1 { background: color-mix(in srgb, var(--ru-down) 14%, transparent); }
+.kr-heatbox[data-mode=ex] td.ex-dn2, .kr-heatbox[data-mode=rt] td.rt-dn2 { background: color-mix(in srgb, var(--ru-down) 26%, transparent); }
+.kr-heatbox[data-mode=ex] td.ex-dn3, .kr-heatbox[data-mode=rt] td.rt-dn3 { background: color-mix(in srgb, var(--ru-down) 40%, transparent); }
+.kr-heatbox[data-mode=ex] td.ex-bench { background: var(--ru-surface-2); }
+.kr-heat .kr-bench th, .kr-heat .kr-bench td { font-weight: 700; }
+
+/* 차트 툴팁(커서·터치·←/→) */
+svg.ru-tipchart { cursor: crosshair; touch-action: pan-y; }
+svg.ru-tipchart:focus-visible { outline: 2px solid var(--ru-focus, var(--ru-accent)); outline-offset: 2px; }
+svg .tip-line { stroke: var(--ru-text-2); stroke-width: 1; stroke-dasharray: 3 3; pointer-events: none; }
+.ru-tip { position: absolute; z-index: 5; pointer-events: none; min-width: 9rem; max-width: 18rem; padding: 8px 10px;
+  background: var(--ru-surface); color: var(--ru-text); border: 1px solid var(--ru-border); border-radius: 8px;
+  box-shadow: 0 4px 14px rgb(0 0 0 / .18); font-size: var(--ru-fs-12); line-height: 1.45; }
+.ru-tip strong { display: block; margin-bottom: 2px; font-size: var(--ru-fs-14); }
+.ru-tip-row { display: flex; justify-content: space-between; gap: 12px; }
+.ru-tip-row b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* research-ui v2: the same page head and section band as the hub's /apt/ page */
+.kr-badge { color: var(--ru-c-kr); background: var(--ru-c-kr-bg); border-color: color-mix(in srgb, var(--ru-c-kr) 25%, transparent); }
+.kr-eyebrow-date { color: var(--ru-text-2); font-weight: 500; }
+.ru-subnav { margin-top: var(--ru-s2); }
+.ru-subnav + .ru-section { border-top: 0; }

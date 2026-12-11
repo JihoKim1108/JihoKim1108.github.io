@@ -1,0 +1,52 @@
+{
+ "run_date": "2026-12-05",
+ "backend": "claude_cli",
+ "models": {
+  "agent": "sonnet",
+  "brief": "sonnet",
+  "cio": "opus",
+  "judge": "sonnet",
+  "fallback": "sonnet"
+ },
+ "commit_sha": "bcc00f9db64eee41c0d95ffe12d332710b42d88b",
+ "started_at_utc": "2026-12-06T07:51:25Z",
+ "finished_at_utc": "2026-12-06T07:56:14Z",
+ "status": "ok_with_warnings",
+ "exit_code": 0,
+ "warnings": [
+  "맥락 브리프 재사용: 2026-12-05에 생성된 원본(7건)",
+  "r1/yardeni: 재생성 후에도 앵커(수치·발표일)와 대조되지 않은 문장 1건 — 앵커 기반 대체 문장 적용"
+ ],
+ "validation": {
+  "initial_violations": 4,
+  "final_violations": 1,
+  "regenerations": 5,
+  "quotes_removed": 0,
+  "schema_retries": 0,
+  "replaced_sentences": 1
+ },
+ "replacements": [
+  {
+   "stage": "r1",
+   "agent": "yardeni",
+   "path": "evidence[1].interpretation_ko",
+   "token": "2026",
+   "replacement": "근거 지표 최신 값: S&P 500 분기 EPS 증가율(Q4 2026 추정) +29.5%(관측일 2026-12-04), 선행 EPS 4주 변화율(이익 수정 방향 대용치) +1.6%(관측일 2026-12-04)."
+  }
+ ],
+ "agents_ok": [
+  "dalio",
+  "elerian",
+  "grantham",
+  "marks",
+  "mauboussin",
+  "sonders",
+  "yardeni"
+ ],
+ "brief_status": "ok",
+ "regeneration": {
+  "label": "개정 v2 형식으로 재생성",
+  "at": "2026-12-06",
+  "text": "이 회차는 2026-12-05에 처음 발행된 뒤 차트·발표 일정·이벤트 시나리오·실적 지표를 넣은 형식으로 다시 생성했습니다. 데이터는 원본 회차가 본 날짜까지만 썼고, 원본은 보관돼 있습니다."
+ }
+}

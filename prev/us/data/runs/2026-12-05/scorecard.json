@@ -1,0 +1,54 @@
+{
+  "as_of": "2026-12-05",
+  "scored": [],
+  "pending_count": 58,
+  "next_due": {
+    "short": "2026-12-26",
+    "mid": "2027-02-20"
+  },
+  "by_owner": {},
+  "baselines": {
+    "always_neutral": {
+      "short": {
+        "n": 0,
+        "hits": 0,
+        "rate": null
+      },
+      "mid": {
+        "n": 0,
+        "hits": 0,
+        "rate": null
+      }
+    },
+    "always_overweight": {
+      "short": {
+        "n": 0,
+        "hits": 0,
+        "rate": null
+      },
+      "mid": {
+        "n": 0,
+        "hits": 0,
+        "rate": null
+      }
+    },
+    "trend": {
+      "short": {
+        "n": 0,
+        "hits": 0,
+        "rate": null
+      },
+      "mid": {
+        "n": 0,
+        "hits": 0,
+        "rate": null
+      }
+    }
+  },
+  "baseline_labels": {
+    "always_neutral": "항상 중립",
+    "always_overweight": "항상 확대",
+    "trend": "직전 추세 추종"
+  },
+  "sample_note": "참고용(표본 부족)"
+}

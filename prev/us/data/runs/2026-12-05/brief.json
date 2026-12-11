@@ -1,0 +1,64 @@
+{
+  "status": "ok",
+  "as_of": "2026-12-05",
+  "events": [
+    {
+      "date": "2026-12-04",
+      "title_ko": "11월 고용보고서: 비농업 일자리 6,000개 감소, 실업률 4.0%",
+      "summary_ko": "11월 비농업 일자리가 예상(약 +9만 명)과 달리 6,000개 줄었지만 실업률은 4.0%로 하락했고 주간 청구건수도 매우 낮았다. 필자는 연준이 다음 주 금리 인상을 강행할 가능성이 크다고 본다.",
+      "category": "물가·고용",
+      "source_url": "https://www.housingwire.com/articles/november-jobs-report-fed/",
+      "source_name": "HousingWire"
+    },
+    {
+      "date": "2026-12-03",
+      "title_ko": "젠슨 황 상원 은행위 출석, 엔비디아 대중 칩 밀수 의혹 추궁",
+      "summary_ko": "황 CEO가 상원 은행위원회에서 중국 대상 칩 밀수 의혹과 규정 준수 문제에 관한 질문을 받았고 엔비디아 주가는 소폭 하락했다. 앞서 11월에는 CEO 사임과 복귀 소동, S&P의 신용등급 부정적 관찰 지정 보도도 있었다.",
+      "category": "AI 투자",
+      "source_url": "https://finance.yahoo.com/markets/stocks/articles/stock-market-news-dec-4-132300717.html",
+      "source_name": "Yahoo Finance(Zacks)"
+    },
+    {
+      "date": "2026-12-03",
+      "title_ko": "NSA 암호화 경고에 사이버보안주 급등, ISM 서비스업 55.8",
+      "summary_ko": "NSA의 암호화 업그레이드 권고로 팔로알토가 14.2%, 크라우드스트라이크가 13.5% 급등했다. 11월 ISM 서비스업지수는 55.8로 올랐고 주간 신규 실업수당 청구는 18.1만 건이었다.",
+      "category": "기타",
+      "source_url": "https://finance.yahoo.com/markets/stocks/articles/stock-market-news-dec-4-132300717.html",
+      "source_name": "Yahoo Finance(Zacks)"
+    },
+    {
+      "date": "2026-12-01",
+      "title_ko": "12월 9일 연준 회의 앞두고 금리 인상 기대 확산",
+      "summary_ko": "트레이더들은 12월 9일 FOMC에서 금리 인상을 사실상 확실시하고 있으며 2년물 금리는 4.78%, 10년물은 장중 5%까지 올랐다. 달러지수는 20개월 고점 부근에서 소폭 내렸다.",
+      "category": "연준",
+      "source_url": "https://www.kitco.com/news/off-the-wire/2026-12-01/world-stocks-kick-december-gains-dollar-eases",
+      "source_name": "Kitco(로이터 전재)"
+    },
+    {
+      "date": "2026-12-01",
+      "title_ko": "AI 자금조달 우려: OpenAI 200억 달러 조달 난항 보도",
+      "summary_ko": "FT는 OpenAI가 200억 달러 규모 투자 유치에 어려움을 겪고 있다고 전했고, 앤트로픽 IPO 가치가 기대보다 낮다는 점도 비상장 AI 가치평가에 부담이 됐다. 나스닥은 2008년 이후 가장 부진한 11월을 기록한 뒤 기술주 반등으로 12월을 시작했다.",
+      "category": "AI 투자",
+      "source_url": "https://www.kitco.com/news/off-the-wire/2026-12-01/world-stocks-kick-december-gains-dollar-eases",
+      "source_name": "Kitco(로이터 전재)"
+    },
+    {
+      "date": "2026-12-01",
+      "title_ko": "호르무즈 해협 선박 공격에 유가 상승",
+      "summary_ko": "호르무즈 해협 선박 공격이 공급 개선 신호를 상쇄하며 6월 이후 첫 월간 하락 뒤 유가가 반등했다. 브렌트유는 약 92달러, WTI는 약 83.7달러였다.",
+      "category": "에너지",
+      "source_url": "https://www.kitco.com/news/off-the-wire/2026-12-01/world-stocks-kick-december-gains-dollar-eases",
+      "source_name": "Kitco(로이터 전재)"
+    },
+    {
+      "date": "2026-11-27",
+      "title_ko": "월러 이사, 50bp 인상 또는 내년 더 빠른 인상 주장",
+      "summary_ko": "로이터 주간 전망에 따르면 월러 연준 이사는 0.5%p 인상이나 2027년 더 빠른 인상 속도를 언급했고 시장은 12월 25bp 인상을 예상한다. 증시는 S&P500이 10월 6일 고점 대비 약 8% 낮은 상태에서 고용지표와 금리 경로를 주시했다.",
+      "category": "연준",
+      "source_url": "https://www.kitco.com/news/off-the-wire/2026-11-27/wall-st-week-ahead-sliding-stock-market-confronts-jobs-data-rate-view",
+      "source_name": "Kitco(로이터 전재)"
+    }
+  ],
+  "dropped": [],
+  "error": null
+}
