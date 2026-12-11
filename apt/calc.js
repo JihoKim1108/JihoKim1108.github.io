@@ -200,77 +200,71 @@
     return true;
   }
 
-  /* 급지표에 없는 동의 급지를 실거래가로 추정한다.
-     동마다 6개월 실거래 중위가를 ㎡당 가격으로 바꿔 거래 건수로 가중한 중앙값(동 시세)을 구하고,
-     급지표에 있는 동 가운데 동 시세가 가장 가까운 k곳(로그 가격 거리)의 급지를 거리 역수로 가중 평균해 0.1 단위로 반올림한다.
-     표본: 평형 40~135㎡, 6개월 거래가 있는 평형만, 동 전체 6개월 거래 minN건(기본 5) 이상.
-     candidateOk와 같은 기준으로 작은 단지·지분 거래는 뺀다.
-     반환: { "시군구|법정동": { grade, ppp(만원/3.3㎡), n, near: [[동 이름, 급지, ppp], …] } } */
-  function dongPrice(list, u) {
-    var pts = [], n = 0;
-    list.forEach(function (c) {
-      c.sizes.forEach(function (s) {
-        if (!s.med || !s.n6 || s.area < 40 || s.area > 135) return;
-        if (!candidateOk(c, s, { minN6: 1, minTrades24: u.minTrades24, minPppRatio: u.minPppRatio, regionPpp: u.regionPpp })) return;
-        pts.push([s.med / s.area * 3.3058, s.n6]); n += s.n6;
-      });
-    });
-    if (!pts.length) return null;
-    pts.sort(function (a, b) { return a[0] - b[0]; });
-    var half = n / 2, acc = 0;
-    for (var i = 0; i < pts.length; i++) { acc += pts[i][1]; if (acc >= half) return { ppp: pts[i][0], n: n }; }
-    return { ppp: pts[pts.length - 1][0], n: n };
+  /* 급지 = 84㎡로 환산한 실거래 중위가(p84, 만원)로 정한다. 누구나 같은 데이터로 다시 계산할 수 있게 식을 고정한다.
+     기준점: 60억 → 1.0, 30억 → 2.0, 20억 → 3.0, 10억 → 4.0, 5억 → 5.0. 사이는 가격의 로그로 선형 보간하고
+     1.0~5.0 밖은 끝값으로 자른 뒤 0.1 단위로 반올림한다.
+     30억·20억·10억 경계는 블라인드 급지표(지역 평균 실거래가 30억 이상 1급지, 20~30억 2급지, 10~20억 3급지)와 같고,
+     10억은 한국부동산원 2026년 5월 서울 평균 주택 매매가격(10억101만원)과 거의 같다. */
+  var GRADE_POINTS = [[600000, 1], [300000, 2], [200000, 3], [100000, 4], [50000, 5]];
+  function priceGrade(p84) {
+    if (!(p84 > 0)) return null;
+    var P = GRADE_POINTS;
+    if (p84 >= P[0][0]) return 1;
+    if (p84 <= P[P.length - 1][0]) return 5;
+    for (var i = 0; i < P.length - 1; i++) {
+      var hi = P[i], lo = P[i + 1];
+      if (p84 <= hi[0] && p84 >= lo[0]) {
+        var g = hi[1] + (lo[1] - hi[1]) * Math.log(hi[0] / p84) / Math.log(hi[0] / lo[0]);
+        return Math.round(g * 10) / 10;
+      }
+    }
+    return null;
   }
-
-  /* 급지표에 없는 동의 급지를 실거래가로 추정한다.
-     같은 시도에서 급지가 정해진 동(앵커)의 평당 실거래가 중앙값과 급지로 급지 = a + b·ln(평당가)를
-     거래 건수 가중 최소제곱으로 맞춘 뒤, 급지 없는 동의 평당가를 넣어 0.1 단위로 반올림한다.
-     "4.0 아래" 자리표시(4.5)는 앵커에서 뺀다. 거래가 minN건 미만인 동은 추정하지 않는다. */
-  function estimateDongGrades(grades, complexes, u) {
-    u = u || {};
-    var minN = u.minN === undefined ? 5 : u.minN, minAnchors = u.minAnchors || 5;
-    var groups = {};
-    complexes.forEach(function (c) {
-      var key = c.sgg + "|" + c.umd;
-      (groups[key] = groups[key] || { sgg: c.sgg, umd: c.umd, list: [] }).list.push(c);
+  function wMedian(pts) {
+    var n = 0;
+    pts.forEach(function (x) { n += x[1]; });
+    if (!n) return null;
+    pts.sort(function (a, b) { return a[0] - b[0]; });
+    var acc = 0;
+    for (var i = 0; i < pts.length; i++) { acc += pts[i][1]; if (acc >= n / 2) return { p: pts[i][0], n: n }; }
+    return { p: pts[pts.length - 1][0], n: n };
+  }
+  /* 동·구 급지를 실거래로 계산한다. 반환은 gradeOf가 읽는 [{sgg, umd, grade, p84, n, win, src}] 꼴.
+     동: market.dongs(수집기가 거래 하나하나로 낸 84㎡ 환산 중위가)가 있으면 그것을 쓴다. 없으면 단지 평형별
+       중위가를 84㎡로 환산해 거래 건수로 가중한 중앙값을 쓴다. 표본은 40~135㎡, 해제·직거래 제외,
+       최근 6개월 거래가 minN건(기본 5) 이상이면 6개월, 모자라면 12개월, 그래도 모자라면 미정.
+     구: 지역 6개월 중위 평당가 × 84/3.3058. */
+  function computeGrades(market, opts) {
+    opts = opts || {};
+    var minN = opts.minN === undefined ? 5 : opts.minN, out = [];
+    (market.regions || []).forEach(function (r) {
+      if (!r.ppp6) return;
+      var p = Math.round(r.ppp6 * 84 / 3.3058);
+      out.push({ sgg: r.code, umd: "*", grade: priceGrade(p), p84: p, n: null, win: 6, src: "region" });
     });
-    var bySido = {};
-    function sido(k) { var t = bySido[k]; if (!t) t = bySido[k] = { anchors: [], todo: [] }; return t; }
-    Object.keys(groups).forEach(function (key) {
-      var g = groups[key], gs = g.list.map(function (c) { return gradeOf(grades, c); });
-      var known = gs.filter(function (x) { return x !== null && x !== undefined; });
-      var p = dongPrice(g.list, u);
-      if (!p || p.n < minN) return;
-      var t = sido(String(g.sgg).slice(0, 2));
-      if (!known.length) { t.todo.push({ key: key, umd: g.umd, p: p }); return; }
-      if (known.length !== gs.length) return;
-      known.sort(function (a, b) { return a - b; });
-      var gr = known[Math.floor(known.length / 2)];
-      if (gr >= 4.5) return;
-      t.anchors.push({ umd: g.umd, grade: gr, ppp: p.ppp, w: Math.sqrt(p.n) });
-    });
-    var out = {};
-    Object.keys(bySido).forEach(function (sk) {
-      var t = bySido[sk], A = t.anchors;
-      if (A.length < minAnchors || !t.todo.length) return;
-      var sw = 0, sx = 0, sy = 0;
-      A.forEach(function (a) { var x = Math.log(a.ppp); sw += a.w; sx += a.w * x; sy += a.w * a.grade; });
-      var mx = sx / sw, my = sy / sw, sxx = 0, sxy = 0;
-      A.forEach(function (a) { var dx = Math.log(a.ppp) - mx; sxx += a.w * dx * dx; sxy += a.w * dx * (a.grade - my); });
-      if (!sxx) return;
-      var b = sxy / sxx, a0 = my - b * mx;
-      if (!(b < 0)) return; // 비쌀수록 급지가 좋아지는 관계가 아니면 추정하지 않는다
-      var err = 0, lo = Infinity;
-      A.forEach(function (a) { err += Math.abs(a0 + b * Math.log(a.ppp) - a.grade); if (a.grade < lo) lo = a.grade; });
-      err = Math.round(err / A.length * 10) / 10;
-      t.todo.forEach(function (d) {
-        var lp = Math.log(d.p.ppp);
-        var gr = Math.min(4, Math.max(lo, a0 + b * lp));
-        var near = A.map(function (a) { return { a: a, d: Math.abs(Math.log(a.ppp) - lp) }; })
-          .sort(function (x, y) { return x.d - y.d; }).slice(0, 3);
-        out[d.key] = { grade: Math.round(gr * 10) / 10, ppp: Math.round(d.p.ppp), n: d.p.n, err: err,
-          near: near.map(function (x) { return [x.a.umd, x.a.grade, Math.round(x.a.ppp)]; }) };
+    if (market.dongs && market.dongs.length) {
+      market.dongs.forEach(function (d) {
+        if (!d.p84 || d.n < minN) return;
+        out.push({ sgg: d.sgg, umd: d.umd, grade: priceGrade(d.p84), p84: d.p84, n: d.n, win: d.win, src: "trades" });
       });
+      return out;
+    }
+    var groups = {};
+    (market.complexes || []).forEach(function (c) {
+      var k = c.sgg + "|" + c.umd, g = groups[k] = groups[k] || { sgg: c.sgg, umd: c.umd, p6: [], p12: [] };
+      c.sizes.forEach(function (s) {
+        if (!s.area || s.area < 40 || s.area > 135) return;
+        if (s.med && s.n6) g.p6.push([s.med / s.area * 84, s.n6]);
+        var m = s.m || [], t = s.t || [];
+        for (var i = Math.max(0, m.length - 12); i < m.length; i++) if (m[i] && t[i]) g.p12.push([m[i] / s.area * 84, t[i]]);
+      });
+    });
+    Object.keys(groups).sort().forEach(function (k) {
+      var g = groups[k], r = wMedian(g.p6), win = 6;
+      if (!r || r.n < minN) { r = wMedian(g.p12); win = 12; }
+      if (!r || r.n < minN) return;
+      var p = Math.round(r.p);
+      out.push({ sgg: g.sgg, umd: g.umd, grade: priceGrade(p), p84: p, n: r.n, win: win, src: "complexes" });
     });
     return out;
   }
@@ -286,7 +280,7 @@
         if (!s.med || s.area < (u.minArea || 0) || !candidateOk(c, s, u)) return;
         var live = requiredCash(policy, c.sgg, s.med, s.area, { mode: "live", moving: u.moving, income: u.income, otherDebtPay: u.otherDebtPay, rate: u.rate });
         var gap = gapAllowed(policy, c.sgg) && s.jeonse ? requiredCash(policy, c.sgg, s.med, s.area, { mode: "gap", jeonse: s.jeonse }) : null;
-        cands.push({ c: c, s: s, grade: g, est: !!c.gradeEst, price: s.med, cash: live.cash, gapCash: gap ? gap.cash : null, low: s.n6 < 3 });
+        cands.push({ c: c, s: s, grade: g, price: s.med, cash: live.cash, gapCash: gap ? gap.cash : null, low: s.n6 < 3 });
       });
     });
     var mine = requiredCash(policy, target.sgg, target.price, target.area, { mode: "live", moving: u.moving, income: u.income, otherDebtPay: u.otherDebtPay, rate: u.rate });
@@ -302,7 +296,7 @@
   }
 
   var API = { loanLimit: loanLimit, acqTax: acqTax, brokerFee: brokerFee, requiredCash: requiredCash, effectivePolicy: effectivePolicy,
-    gapAllowed: gapAllowed, myFunds: myFunds, scenario: scenario, gradeOf: gradeOf, candidateOk: candidateOk, estimateDongGrades: estimateDongGrades, limitPrice: limitPrice, addMonths: addMonths, wonText: wonText,
+    gapAllowed: gapAllowed, myFunds: myFunds, scenario: scenario, gradeOf: gradeOf, candidateOk: candidateOk, priceGrade: priceGrade, computeGrades: computeGrades, limitPrice: limitPrice, addMonths: addMonths, wonText: wonText,
     annuityFactor: annuityFactor };
   if (typeof module !== "undefined" && module.exports) module.exports = API;
   else root.AptCalc = API;

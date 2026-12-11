@@ -40,9 +40,9 @@
   ["서원", "신원", "서림", "신사", "신림", "난향", "조원", "대학", "삼성", "미성", "난곡"].forEach(function (n) { DALIAS["11620|" + n] = "신림"; });
   function hkey(sgg, admName) { var k = dkey(admName); return sgg + "|" + (DALIAS[sgg + "|" + k] || k); }
 
-  /* 급지는 실무에서 쓰는 소수점(1.0이 가장 높음). 4.5는 급지표 밖(4.0 아래)이라는 뜻. */
-  function gradeText(g) { return g >= 4.5 ? "4.0 아래" : Number(g).toFixed(1) + "급지"; }
-  function gbucket(g) { if (!g) return null; return g < 1.5 ? 1 : g < 2 ? 2 : g < 2.5 ? 3 : g < 3 ? 4 : g < 4 ? 5 : 6; }
+  /* 급지는 소수점(1.0이 가장 높음, 5.0이 가장 낮음). 84㎡ 환산 실거래 중위가로 calc.js priceGrade가 정한다. */
+  function gradeText(g) { return Number(g).toFixed(1) + "급지"; }
+  function gbucket(g) { if (!g) return null; return g < 2 ? 1 : g < 2.5 ? 2 : g < 3 ? 3 : g < 3.5 ? 4 : g < 4 ? 5 : 6; }
   /* 지역 이름은 구와 동을 붙여서: 서초구 반포동 */
   function gu(sgg, props) { var n = M.names[sgg] || (props ? props.sggnm : ""); return String(n || "").replace(/^.*(시|도)(?=\S+(구|시)$)/, "").split(" ").pop(); }
   function place(sgg, umd) { var g = gu(sgg); return (g ? g + " " : "") + (umd || ""); }
@@ -50,9 +50,9 @@
   /* ── 지표 ───────────────────────────────────────────── */
   var METRICS = {
     grade: { label: "급지 (숫자가 작을수록 높다)", legend: function () {
-        return [["1", "1.0~1.4 최상급지"], ["2", "1.5~1.9"], ["3", "2.0~2.4 상급지"], ["4", "2.5~2.9"], ["5", "3.0~3.9 중급지"], ["6", "4.0 이하·표 밖"]]
+        return [["1", "1점대 (30억 이상)"], ["2", "2.0~2.4"], ["3", "2.5~2.9"], ["4", "3.0~3.4"], ["5", "3.5~3.9"], ["6", "4.0 이상 (10억 미만)"]]
           .map(function (x) { return { b: Number(x[0]), t: x[1] }; }); },
-      bucket: function (r) { return gbucket(r.grade); }, text: function (r) { return r.grade ? "구 대표 " + gradeText(r.grade) : "급지표에 없음"; } },
+      bucket: function (r) { return gbucket(r.grade); }, text: function (r) { return r.grade ? "구 전체 " + gradeText(r.grade) : "거래 없음"; } },
     ppp: { label: "평당가", steps: [2500, 3500, 4500, 5500, 7000],
       text: function (r) { return r.ppp6 ? won(r.ppp6) + "/3.3㎡" : "거래 없음"; } },
     pppy: { label: "평당가 1년 변화", steps: [-0.05, 0, 0.03, 0.06, 0.1],
@@ -89,15 +89,14 @@
     // 구 색: 구 전체 값(umd 비움) 또는 구 대표값(umd "*")
     S.grades.forEach(function (g) { if ((!g.umd || g.umd === "*") && !g.name) grades[g.sgg] = g.grade; });
     M.sggGrade = grades;
+    // 동 색: 실거래로 계산한 동 급지. 같은 행정동에 법정동이 여럿이면 거래가 많은 쪽을 쓴다.
     M.dongGrade = {};
-    S.grades.forEach(function (g) { if (g.umd && g.umd !== "*" && !g.name) M.dongGrade[g.sgg + "|" + dkey(g.umd)] = g.grade; });
-    // 급지표에 없는 동은 app.js가 실거래로 추정한 급지(S.est)로 칠한다. 같은 행정동에 법정동이 여럿이면 거래가 많은 쪽.
-    M.dongEst = {};
-    var estN = {};
-    Object.keys(S.est || {}).forEach(function (k) {
-      var e = S.est[k], sp = k.split("|"), dk = sp[0] + "|" + dkey(sp[1]);
-      if (M.dongGrade[dk] || (estN[dk] && estN[dk] >= e.n)) return;
-      M.dongEst[dk] = e.grade; estN[dk] = e.n;
+    var dn = {};
+    S.grades.forEach(function (g) {
+      if (!g.umd || g.umd === "*" || g.name) return;
+      var dk = g.sgg + "|" + dkey(g.umd);
+      if (dn[dk] !== undefined && dn[dk] >= (g.n || 0)) return;
+      M.dongGrade[dk] = g.grade; dn[dk] = g.n || 0;
     });
     S.market.regions.forEach(function (r) { r.grade = grades[r.code] || null; r.label = names[r.code] || r.name || r.code; M.region[r.code] = r; });
     M.bench = {};
@@ -143,14 +142,14 @@
 
     M.dong = L.geoJSON(M.geo.dong, {
       style: function (f) {
-        var k = hkey(f.properties.sgg, f.properties.adm_nm.split(" ").pop()), g = M.dongGrade[k], e = g ? null : M.dongEst[k];
-        return { className: "apt-m-dong apt-m-b" + (g || e ? gbucket(g || e) : "x") + (e ? " apt-m-est" : ""), weight: 0.6, fillOpacity: 1 };
+        var k = hkey(f.properties.sgg, f.properties.adm_nm.split(" ").pop()), g = M.dongGrade[k];
+        return { className: "apt-m-dong apt-m-b" + (g ? gbucket(g) : "x"), weight: 0.6, fillOpacity: 1 };
       },
       onEachFeature: function (f, layer) {
         var nm = f.properties.adm_nm.split(" ").pop();
         layer.bindTooltip(function () {
-          var k = hkey(f.properties.sgg, nm), g = M.dongGrade[k], e = M.dongEst[k];
-          return place(f.properties.sgg, nm) + " · " + (g ? gradeText(g) : e ? gradeText(e) + " (실거래 추정)" : "급지표에 없음");
+          var k = hkey(f.properties.sgg, nm), g = M.dongGrade[k];
+          return place(f.properties.sgg, nm) + " · " + (g ? gradeText(g) : "거래가 적어 미정");
         }, { sticky: true, className: "apt-m-tip" });
         layer.on("click", function () { selectRegion(f.properties.sgg); });
       }
@@ -309,10 +308,10 @@
     restyle();
     var p = panel();
     var nm = r ? r.label : props ? props.sidonm + " " + props.sggnm : code;
-    p.appendChild(h("h3", { class: "apt-m-h" }, [nm + " ", r && r.grade ? h("span", { class: "apt-grade", "data-g": Math.floor(r.grade), text: "구 대표 " + gradeText(r.grade) }) : null]));
+    p.appendChild(h("h3", { class: "apt-m-h" }, [nm + " ", r && r.grade ? h("span", { class: "apt-grade", "data-g": Math.floor(r.grade), text: "구 전체 " + gradeText(r.grade) }) : null]));
     var list = gradeList(code);
     if (list.length) {
-      p.appendChild(h("p", { class: "apt-m-sub", text: "이 구의 급지표 (동 단위)" }));
+      p.appendChild(h("p", { class: "apt-m-sub", text: "이 구의 동별 급지 (실거래 기준)" }));
       p.appendChild(h("p", { class: "apt-m-grades" }, list.map(function (x, i) {
         return h("span", null, [(i ? " · " : "") + x.place + " ", h("b", { text: gradeText(x.grade) })]);
       })));
@@ -361,7 +360,7 @@
     if (fly && M.markers[id]) M.map.setView(M.markers[id].getLatLng(), Math.max(M.map.getZoom(), 13));
     var z = c.sizes.filter(function (s2) { return s2.area === area; })[0] || c.sizes.filter(function (s2) { return s2.area >= 80 && s2.area <= 90; })[0] || c.sizes[c.sizes.length - 1];
     var p = panel();
-    p.appendChild(h("h3", { class: "apt-m-h" }, [c.name + " ", h("span", { class: "apt-grade" + (c.gradeEst ? " apt-grade-est" : ""), "data-g": c.grade ? Math.floor(c.grade) : "", text: c.grade ? gradeText(c.grade) + (c.gradeEst ? " 추정" : "") : "미정" })]));
+    p.appendChild(h("h3", { class: "apt-m-h" }, [c.name + " ", h("span", { class: "apt-grade", "data-g": c.grade ? Math.floor(c.grade) : "", text: c.grade ? gradeText(c.grade) : "미정" })]));
     p.appendChild(h("p", { class: "ru-muted", text: place(c.sgg, c.umd) + (c.built ? " · " + c.built + "년 준공" : "") + (M.bench[c.id] ? " · 기준 단지" : "") }));
     var tabs = h("div", { class: "apt-tabs apt-m-tabs", role: "group", "aria-label": "평형" });
     c.sizes.forEach(function (s2) {

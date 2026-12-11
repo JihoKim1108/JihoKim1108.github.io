@@ -259,6 +259,22 @@ def aggregate(trades: list[dict], rents: list[dict], end_ym: str, cfg: dict, reg
                         "newhigh_ratio": round(nh / nr, 3) if nr else None,
                         "detail": code in detail})
 
+    # dongs: 법정동별 84㎡ 환산 실거래 중위가. 급지 계산(apt/calc.js priceGrade)의 입력이다.
+    # 표본: 해제·직거래 제외, 전용 40~135㎡, 최근 6개월(5건 미만이면 12개월).
+    last12_set = set(months_back(end_ym, 12))
+    by_dong: dict[tuple[str, str], list[dict]] = {}
+    for t in trades:
+        if t["sgg"] not in region_codes or t.get("filler") or t["cancel"] or t.get("direct") or not t["umd"]:
+            continue
+        if 40 <= t["area"] <= 135 and t["date"][:7] in last12_set:
+            by_dong.setdefault((t["sgg"], t["umd"]), []).append(t)
+    dongs = []
+    for (sgg, umd), ts in sorted(by_dong.items()):
+        r6 = [t for t in ts if t["date"][:7] in recent]
+        use, win = (r6, med_n) if len(r6) >= 5 else (ts, 12)
+        dongs.append({"sgg": sgg, "umd": umd, "p84": median([round(t["price"] / t["area"] * 84) for t in use]),
+                      "n": len(use), "win": win, "n6": len(r6)})
+
     # benchmark → complex id
     bench = {}
     for b in cfg.get("benchmarks", []):
@@ -266,7 +282,7 @@ def aggregate(trades: list[dict], rents: list[dict], end_ym: str, cfg: dict, reg
                 and (not b.get("umd") or c["umd"] == b["umd"])]
         if keys:
             bench[b["label"]] = keys[0]
-    return {"complexes": complexes, "regions": regions, "benchmarks": bench, "months": all_months}
+    return {"complexes": complexes, "regions": regions, "dongs": dongs, "benchmarks": bench, "months": all_months}
 
 
 # ── sample (가짜 숫자) ───────────────────────────────────
@@ -298,26 +314,14 @@ SAMPLE_COMPLEXES = [
 ]
 
 
-# 지역 지표 예시용 3.3㎡당 기본가(만원)와 월 거래 건수. 등급은 grades.csv의 구 기본 등급을 쓴다.
+# 지역 지표 예시용 3.3㎡당 기본가(만원)와 월 거래 건수. 등급은 region_grades()의 대략값을 쓴다.
 SAMPLE_PPP = {1: 9500, 2: 7500, 3: 6000, 4: 4600, 5: 3400, 6: 2600, 7: 1900}  # 급지(소수점)의 정수 부분 기준
 
 
 def region_grades() -> dict[str, float]:
-    out = {}
-    try:
-        for line in (DATA / "grades.csv").read_text(encoding="utf-8").splitlines()[1:]:
-            if not line.strip() or line.startswith("#"):
-                continue
-            c = (line.split(",") + ["", "", "", ""])[:4]
-            try:
-                g = float(c[3])
-            except ValueError:
-                continue
-            if c[0] and c[1] in ("", "*") and not c[2]:
-                out[c[0]] = g
-    except OSError:
-        pass
-    return out
+    """예시 데이터용 시군구 급지(대략). 실제 급지는 화면에서 실거래로 계산한다(calc.js priceGrade)."""
+    return {"11680": 1.9, "11650": 2.9, "11710": 2.9, "11170": 2.9, "11200": 3.0, "41290": 2.5, "41135": 3.1,
+            "11440": 3.3, "11590": 3.3, "11740": 3.4, "11560": 3.4, "11140": 3.4, "11215": 3.2}
 
 
 def sample_region_fill(end_ym: str, cfg: dict, codes: list[str]) -> list[dict]:
@@ -414,6 +418,7 @@ def main(argv: list[str]) -> int:
     if stale and prev and not prev.get("meta", {}).get("sample"):
         agg["complexes"] += [c for c in prev.get("complexes", []) if c["sgg"] in stale]
         agg["regions"] += [r for r in prev.get("regions", []) if r["code"] in stale]
+        agg["dongs"] += [d for d in prev.get("dongs", []) if d["sgg"] in stale]
         for label, k in prev.get("benchmarks", {}).items():
             if label not in agg["benchmarks"] and k.split("|")[0] in stale:
                 agg["benchmarks"][label] = k
