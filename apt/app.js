@@ -436,11 +436,11 @@
     var W = 720, H = 300, L = 56, R = 16, T = 12, B = 32;
     var xs = pts.map(function (p) { return p.ppp; }), lo = Math.min.apply(null, xs) * 0.95, hi = Math.max.apply(null, xs) * 1.03;
     var x = function (v) { return L + (W - L - R) * (v - lo) / (hi - lo); };
-    var y = function (g) { return T + (H - T - B) * (Math.min(g, 4.5) - 0.8) / 3.9; };
+    var y = function (g) { return T + (H - T - B) * (Math.min(g, 5) - 0.8) / 4.4; };
     var g = s("svg", { viewBox: "0 0 " + W + " " + H, class: "apt-chart", role: "img", "aria-label": "급지와 평당가 산점도" });
-    [1, 2, 3, 4, 4.5].forEach(function (gr) {
+    [1, 2, 3, 4, 5].forEach(function (gr) {
       g.appendChild(s("line", { x1: L, x2: W - R, y1: y(gr), y2: y(gr), class: "apt-grid" }));
-      g.appendChild(s("text", { x: L - 6, y: y(gr) + 4, "text-anchor": "end", class: "apt-axis", text: gr === 4.5 ? "4.0 아래" : gr.toFixed(1) + "급지" }));
+      g.appendChild(s("text", { x: L - 6, y: y(gr) + 4, "text-anchor": "end", class: "apt-axis", text: gr.toFixed(1) + "급지" }));
     });
     for (var t = 0; t <= 4; t++) {
       var v = lo + (hi - lo) * t / 4;
