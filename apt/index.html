@@ -69,7 +69,7 @@
 
   <section class="ru-section apt-first" id="nation" aria-labelledby="nation-title">
     <h2 class="ru-h2" id="nation-title">전국 급지 지도</h2>
-    <p class="ru-section-lead">주요 급지 시군구를 지표별 색으로 칠했다. 지역을 누르면 평당가와 거래량의 월별 추이가, 확대해서 단지 점을 누르면 그 단지의 실거래 추이와 최근 거래가 나온다.</p>
+    <p class="ru-section-lead">주요 급지 시군구를 지표별 색으로 칠했다. 급지를 고른 채 서울·수도권을 확대하면 동마다 급지가 칠해진다. 지역을 누르면 평당가와 거래량의 월별 추이가, 확대해서 단지 점을 누르면 그 단지의 실거래 추이와 최근 거래가 나온다.</p>
     <div class="apt-m-controls">
       <div class="apt-tabs" role="radiogroup" aria-label="지도 색 기준">
         <label><input type="radio" name="mapMetric" value="grade" checked> 급지</label>
@@ -169,7 +169,7 @@
 
   <section class="ru-section" id="map" aria-labelledby="map-title">
     <h2 class="ru-h2" id="map-title">급지와 평당가 한눈에 보기</h2>
-    <p class="ru-section-lead">점 하나가 단지 하나다. 세로는 급지, 가로는 6개월 중위 평당가(3.3㎡당)다. 점이 클수록 최근 거래가 많다. 같은 줄에서 오른쪽에 떨어진 점은 급지에 비해 비싼 단지다.</p>
+    <p class="ru-section-lead">점 하나가 단지 하나다. 세로는 급지(위로 갈수록 높다), 가로는 6개월 중위 평당가(3.3㎡당)다. 점이 클수록 최근 거래가 많다. 같은 높이에서 오른쪽에 떨어진 점은 급지에 비해 비싼 단지다.</p>
     <div id="apt-scatter"></div>
   </section>
 
@@ -190,7 +190,7 @@
           <li><b>필요 현금:</b> 매수가 + 취득세(1주택·일시적 2주택 세율, 지방교육세·농특세 포함) + 중개보수 상한(부가세 포함) + 이사비 − 주담대 한도.</li>
           <li><b>주담대 한도:</b> 규제지역 LTV 40%와 집값 구간별 상한(15억 이하 6억, 25억 이하 4억, 초과 2억), 연소득을 넣으면 DSR 40%(금리에 스트레스 금리 3%p 가산, 30년 원리금균등) 중 가장 낮은 값. 생애최초 등 특례는 넣지 않았다.</li>
           <li><b>갭 모드:</b> 토허가 해제된 지역에서만 '매수가 − 전세 중위값 + 세금·비용'을 함께 보여준다.</li>
-          <li><b>급지:</b> 직접 만든 등급표(apt/data/grades.csv) 초안이다. 가격이 아니라 소득·고가 단지 밀집·지역 이미지로 매긴다.</li>
+          <li><b>급지:</b> 실무와 투자 커뮤니티에서 흔히 쓰는 소수점 급지를 동 단위로 옮겼다(apt/data/grades.csv). 1.0이 가장 높고 숫자가 클수록 낮다. 1점대는 최상급지(지역 평균 30억 이상), 2점대는 상급지(20~30억), 3점대는 중급지(10~20억)다. 기준 표는 <a href="https://www.teamblind.com/kr/post/%EC%84%9C%EC%9A%B8-%EB%B0%8F-%EC%88%98%EB%8F%84%EA%B6%8C-%EC%A4%91%EA%B8%89%EC%A7%80-%EC%9D%B4%EC%83%81-%EC%A7%80%EC%97%AD%EB%B3%84-%EA%B8%89%EC%A7%80%ED%91%9C-8elou451">블라인드 '서울 및 수도권 중급지 이상 지역별 급지표'</a>(2026년 5월, 지역 평균 실거래가 기준)이고, 장그래 서울 급지 지도(2025년 9월)와 자치구 계급도(평당가 기준)로 대조했다. 개인이 만든 표라 판교·목동처럼 의견이 갈리는 곳이 있다. 지도의 구 색은 그 구에서 표에 나온 동의 가운데 값이다. 서울에서 표에 없는 동의 단지는 급지 미정으로 두고 한계 시세 계산에서 뺀다. 표에 아예 없는 시군구는 '4.0 아래'로 둔다.</li>
           <li><b>양도세:</b> 개인 사정에 따라 크게 달라서 직접 넣은 값을 쓴다.</li>
           <li><b>아직 없는 것:</b> 교통 소요시간, 학군, 지역 이미지 지표, 매물 호가. 매물·호가는 포털 크롤링이 위법 판결을 받아 수집하지 않는다.</li>
         </ul>
@@ -200,8 +200,8 @@
 </main>
 <footer class="ru-footer" id="site-footer">
   <div class="ru-footer-in">
-    <section class="ru-footer-src" aria-labelledby="ft-src"><h2 id="ft-src">자료 출처</h2><p>국토교통부 아파트 매매·전월세 실거래가 공개 API(공공데이터포털). 매물·호가는 수집하지 않는다. 정책 표는 정부 발표를 보고 직접 갱신한다. 지도 경계는 통계청 SGIS 행정동 경계(공공누리 제1유형)를 vuski/admdongkor가 가공한 자료(CC BY 4.0)를 단순화해 쓰고, 지도 라이브러리는 Leaflet(BSD-2)이다. 배경 지도 타일은 쓰지 않는다.</p></section>
-    <section class="ru-footer-disc" id="disclaimer" aria-labelledby="ft-disc"><h2 id="ft-disc">면책</h2><p>정보 제공용이며 투자 권유가 아니다. 시세는 실거래 중위값이라 실제 호가와 다를 수 있고, 대출·세금은 일반 규칙으로 계산한 추정치다. 급지 등급은 직접 만든 초안이다. 실제 거래 전에는 은행·세무사·구청에 확인해야 한다.</p></section>
+    <section class="ru-footer-src" aria-labelledby="ft-src"><h2 id="ft-src">자료 출처</h2><p>국토교통부 아파트 매매·전월세 실거래가 공개 API(공공데이터포털). 매물·호가는 수집하지 않는다. 정책 표는 정부 발표를 보고 직접 갱신한다. 지도 경계는 통계청 SGIS 행정동 경계(공공누리 제1유형)를 vuski/admdongkor가 가공한 자료(CC BY 4.0)를 단순화해 쓰고, 지도 라이브러리는 Leaflet(BSD-2)이다. 배경 지도 타일은 쓰지 않는다. 급지는 블라인드에 공유된 서울·수도권 급지표(2026년 5월)를 동 단위로 옮겼다.</p></section>
+    <section class="ru-footer-disc" id="disclaimer" aria-labelledby="ft-disc"><h2 id="ft-disc">면책</h2><p>정보 제공용이며 투자 권유가 아니다. 시세는 실거래 중위값이라 실제 호가와 다를 수 있고, 대출·세금은 일반 규칙으로 계산한 추정치다. 급지는 개인이 만든 표를 옮긴 것이라 보는 사람마다 다르다. 실제 거래 전에는 은행·세무사·구청에 확인해야 한다.</p></section>
     <section class="ru-footer-gen" aria-labelledby="ft-gen"><h2 id="ft-gen">업데이트</h2><p>실거래 데이터는 매주 토요일 자동으로 갱신한다. 수집을 켜기 전에는 예시 데이터가 들어 있다. 계산은 브라우저에서 하고, 입력값은 어디로도 보내지 않는다.</p></section>
   </div>
 </footer>

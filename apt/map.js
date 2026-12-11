@@ -30,12 +30,27 @@
   function getGeo(name) { return fetch(GEO + name).then(function (r) { if (!r.ok) throw new Error(name + " " + r.status); return r.json(); }); }
 
   /* 법정동(실거래 umd)과 행정동(경계) 이름을 같은 열쇠로: 이촌1동·이촌동 → 이촌, 금호4가동·금호동4가 → 금호 */
-  function dkey(n) { return String(n || "").replace(/\d+/g, "").replace(/제/g, "").replace(/(가동|동가|동|가)$/, "").replace(/동$/, ""); }
+  function dkey(n) { return String(n || "").replace(/\d+/g, "").replace(/제/g, "").replace(/(가동|동가|동|가)$/, "").replace(/동$/, "").replace(/(.)본$/, "$1"); }
+  /* 행정동 이름이 법정동과 전혀 다른 곳: "구코드|행정동 열쇠" → 법정동 열쇠 */
+  var DALIAS = { "11560|여의": "여의도", "11200|왕십리도선": "하왕십리", "11200|왕십리": "하왕십리", "11710|위례": "장지",
+    "41131|위례": "창곡", "41450|위례": "학암", "41450|미사": "망월", "41117|광교": "이의", "11500|우장산": "화곡", "11500|발산": "내발산", "11680|세곡": "자곡" };
+  ["보라매", "청림", "성현", "행운", "낙성대", "청룡", "은천", "중앙", "인헌"].forEach(function (n) { DALIAS["11620|" + n] = "봉천"; });
+  ["서원", "신원", "서림", "신사", "신림", "난향", "조원", "대학", "삼성", "미성", "난곡"].forEach(function (n) { DALIAS["11620|" + n] = "신림"; });
+  function hkey(sgg, admName) { var k = dkey(admName); return sgg + "|" + (DALIAS[sgg + "|" + k] || k); }
+
+  /* 급지는 실무에서 쓰는 소수점(1.0이 가장 높음). 4.5는 급지표 밖(4.0 아래)이라는 뜻. */
+  function gradeText(g) { return g >= 4.5 ? "4.0 아래" : Number(g).toFixed(1) + "급지"; }
+  function gbucket(g) { if (!g) return null; return g < 1.5 ? 1 : g < 2 ? 2 : g < 2.5 ? 3 : g < 3 ? 4 : g < 4 ? 5 : 6; }
+  /* 지역 이름은 구와 동을 붙여서: 서초구 반포동 */
+  function gu(sgg, props) { var n = M.names[sgg] || (props ? props.sggnm : ""); return String(n || "").replace(/^.*(시|도)(?=\S+(구|시)$)/, "").split(" ").pop(); }
+  function place(sgg, umd) { var g = gu(sgg); return (g ? g + " " : "") + (umd || ""); }
 
   /* ── 지표 ───────────────────────────────────────────── */
   var METRICS = {
-    grade: { label: "급지", legend: function () { return [1, 2, 3, 4, 5, 6].map(function (g) { return { b: g, t: g === 6 ? "6급지 이하" : g + "급지" }; }); },
-      bucket: function (r) { return r.grade ? Math.min(6, r.grade) : null; }, text: function (r) { return r.grade ? r.grade + "급지(초안)" : "등급 없음"; } },
+    grade: { label: "급지 (숫자가 작을수록 높다)", legend: function () {
+        return [["1", "1.0~1.4 최상급지"], ["2", "1.5~1.9"], ["3", "2.0~2.4 상급지"], ["4", "2.5~2.9"], ["5", "3.0~3.9 중급지"], ["6", "4.0 이하·표 밖"]]
+          .map(function (x) { return { b: Number(x[0]), t: x[1] }; }); },
+      bucket: function (r) { return gbucket(r.grade); }, text: function (r) { return r.grade ? "구 대표 " + gradeText(r.grade) : "급지표에 없음"; } },
     ppp: { label: "평당가", steps: [2500, 3500, 4500, 5500, 7000],
       text: function (r) { return r.ppp6 ? won(r.ppp6) + "/3.3㎡" : "거래 없음"; } },
     pppy: { label: "평당가 1년 변화", steps: [-0.05, 0, 0.03, 0.06, 0.1],
@@ -69,10 +84,11 @@
     (S.config.map_regions || []).concat(S.config.regions).forEach(function (r) { names[r.code] = r.name; });
     M.names = names;
     var grades = {};
-    S.grades.forEach(function (g) { if (!g.umd && !g.name) grades[g.sgg] = g.grade; });
+    // 구 색: 구 전체 값(umd 비움) 또는 구 대표값(umd "*")
+    S.grades.forEach(function (g) { if ((!g.umd || g.umd === "*") && !g.name) grades[g.sgg] = g.grade; });
     M.sggGrade = grades;
     M.dongGrade = {};
-    S.grades.forEach(function (g) { if (g.umd && !g.name) M.dongGrade[g.sgg + "|" + dkey(g.umd)] = g.grade; });
+    S.grades.forEach(function (g) { if (g.umd && g.umd !== "*" && !g.name) M.dongGrade[g.sgg + "|" + dkey(g.umd)] = g.grade; });
     S.market.regions.forEach(function (r) { r.grade = grades[r.code] || null; r.label = names[r.code] || r.name || r.code; M.region[r.code] = r; });
     M.bench = {};
     Object.keys(S.market.benchmarks || {}).forEach(function (k) { M.bench[S.market.benchmarks[k]] = k; });
@@ -117,14 +133,14 @@
 
     M.dong = L.geoJSON(M.geo.dong, {
       style: function (f) {
-        var g = M.dongGrade[f.properties.sgg + "|" + dkey(f.properties.adm_nm.split(" ").pop())] || M.sggGrade[f.properties.sgg];
-        return { className: "apt-m-dong apt-m-b" + (g ? Math.min(6, g) : "x"), weight: 0.6, fillOpacity: 1 };
+        var g = M.dongGrade[hkey(f.properties.sgg, f.properties.adm_nm.split(" ").pop())];
+        return { className: "apt-m-dong apt-m-b" + (g ? gbucket(g) : "x"), weight: 0.6, fillOpacity: 1 };
       },
       onEachFeature: function (f, layer) {
         var nm = f.properties.adm_nm.split(" ").pop();
         layer.bindTooltip(function () {
-          var g = M.dongGrade[f.properties.sgg + "|" + dkey(nm)] || M.sggGrade[f.properties.sgg];
-          return nm + (g ? " · " + g + "급지(초안)" : "");
+          var g = M.dongGrade[hkey(f.properties.sgg, nm)];
+          return place(f.properties.sgg, nm) + " · " + (g ? gradeText(g) : "급지표에 없음");
         }, { sticky: true, className: "apt-m-tip" });
         layer.on("click", function () { selectRegion(f.properties.sgg); });
       }
@@ -132,7 +148,7 @@
     // 행정동 중심점: 단지 위치를 동 중심 근처로 놓는 데 쓴다(정확한 단지 위치가 아니다).
     M.dongCenter = {};
     M.dong.eachLayer(function (l) {
-      var p = l.feature.properties, k = p.sgg + "|" + dkey(p.adm_nm.split(" ").pop());
+      var p = l.feature.properties, k = hkey(p.sgg, p.adm_nm.split(" ").pop());
       (M.dongCenter[k] = M.dongCenter[k] || []).push(l.getBounds().getCenter());
     });
     M.sggCenter = {};
@@ -149,7 +165,7 @@
       var ll = L.latLng(base.lat + Math.sin(ang) * rr, base.lng + Math.cos(ang) * rr * 1.25);
       var n = c.sizes.reduce(function (a, z) { return a + z.n24; }, 0);
       var m = L.circleMarker(ll, { radius: Math.max(5, Math.min(14, 3 + Math.sqrt(n) * 1.3)), weight: M.bench[c.id] ? 3 : 1.5,
-        className: "apt-m-cx apt-m-b" + (c.grade ? Math.min(6, c.grade) : "x") + (M.bench[c.id] ? " apt-m-bench" : ""), fillOpacity: 1 });
+        className: "apt-m-cx apt-m-b" + (c.grade ? gbucket(c.grade) : "x") + (M.bench[c.id] ? " apt-m-bench" : ""), fillOpacity: 1 });
       var z = c.sizes.filter(function (z) { return z.area >= 80 && z.area <= 90; })[0] || c.sizes[c.sizes.length - 1];
       m.bindTooltip(c.name + " · " + z.area + "㎡ " + won(z.med) + (M.bench[c.id] ? " · 기준 단지" : ""), { className: "apt-m-tip" });
       m.on("click", function () { selectComplex(c.id); });
@@ -171,11 +187,13 @@
 
     function zoomLayers() {
       var z = M.map.getZoom();
-      toggle(M.dong, z >= 11.5);
+      // 동 단위 급지는 급지 지표를 볼 때만 겹친다(다른 지표는 구 단위로만 모은다).
+      toggle(M.dong, M.metric === "grade" && z >= 10.5);
       toggle(M.cx, z >= 10);
       toggle(M.labels, z >= 9.5 && z < 12);
     }
     function toggle(layer, on) { if (on && !M.map.hasLayer(layer)) layer.addTo(M.map); else if (!on && M.map.hasLayer(layer)) M.map.removeLayer(layer); }
+    M.zoomLayers = zoomLayers;
     M.map.on("zoomend", zoomLayers);
     zoomLayers();
     renderLegend();
@@ -196,7 +214,7 @@
   }
   function bindControls() {
     Array.prototype.forEach.call(document.querySelectorAll('input[name="mapMetric"]'), function (r) {
-      r.addEventListener("change", function () { if (r.checked) { M.metric = r.value; restyle(); if (M.sel && M.sel.type === "home") renderHome(); } });
+      r.addEventListener("change", function () { if (r.checked) { M.metric = r.value; restyle(); if (M.zoomLayers) M.zoomLayers(); if (M.sel && M.sel.type === "home") renderHome(); } });
     });
     Array.prototype.forEach.call(document.querySelectorAll("[data-map-view]"), function (b) {
       b.addEventListener("click", function () {
@@ -282,7 +300,14 @@
     restyle();
     var p = panel();
     var nm = r ? r.label : props ? props.sidonm + " " + props.sggnm : code;
-    p.appendChild(h("h3", { class: "apt-m-h" }, [nm + " ", r && r.grade ? h("span", { class: "apt-grade", "data-g": r.grade, text: r.grade + "급지" }) : null]));
+    p.appendChild(h("h3", { class: "apt-m-h" }, [nm + " ", r && r.grade ? h("span", { class: "apt-grade", "data-g": Math.floor(r.grade), text: "구 대표 " + gradeText(r.grade) }) : null]));
+    var list = gradeList(code);
+    if (list.length) {
+      p.appendChild(h("p", { class: "apt-m-sub", text: "이 구의 급지표 (동 단위)" }));
+      p.appendChild(h("p", { class: "apt-m-grades" }, list.map(function (x, i) {
+        return h("span", null, [(i ? " · " : "") + x.place + " ", h("b", { text: gradeText(x.grade) })]);
+      })));
+    }
     if (!r) {
       p.appendChild(h("p", { class: "ru-muted", text: "이 지역은 아직 수집하지 않는다. apt/data/config.json의 map_regions에 코드(" + code + ")를 넣으면 다음 갱신부터 지표가 생긴다." }));
       return;
@@ -300,11 +325,22 @@
       p.appendChild(h("ul", { class: "apt-m-list" }, cxs.slice(0, 12).map(function (c) {
         var b = h("button", { type: "button", class: "apt-m-link", text: c.name });
         b.addEventListener("click", function () { selectComplex(c.id, true); });
-        return h("li", null, [b, h("span", { text: c.umd + " · " + tot(c) + "건" })]);
+        return h("li", null, [b, h("span", { text: place(c.sgg, c.umd) + " · " + tot(c) + "건" })]);
       })));
     } else {
       p.appendChild(h("p", { class: "ru-muted", text: "이 지역은 거래량·평당가만 모은다. 단지별 시세는 config.json의 regions에 넣은 지역에서 나온다." }));
     }
+  }
+  /* 한 구의 동 급지(같은 급지의 동은 하나로 묶음), 높은 급지 순 */
+  function gradeList(code) {
+    var by = {};
+    M.S.grades.forEach(function (g) {
+      if (g.sgg !== code || !g.umd || g.umd === "*" || g.name) return;
+      var k = String(g.grade), u = g.umd.replace(/\d+가$/, "");
+      by[k] = by[k] || []; if (by[k].indexOf(u) < 0) by[k].push(u);
+    });
+    return Object.keys(by).map(function (k) { return { grade: Number(k), place: gu(code) + " " + by[k].join("·") }; })
+      .sort(function (a, b) { return a.grade - b.grade; });
   }
   function tot(c) { return c.sizes.reduce(function (a, z) { return a + z.n24; }, 0); }
 
@@ -316,8 +352,8 @@
     if (fly && M.markers[id]) M.map.setView(M.markers[id].getLatLng(), Math.max(M.map.getZoom(), 13));
     var z = c.sizes.filter(function (s2) { return s2.area === area; })[0] || c.sizes.filter(function (s2) { return s2.area >= 80 && s2.area <= 90; })[0] || c.sizes[c.sizes.length - 1];
     var p = panel();
-    p.appendChild(h("h3", { class: "apt-m-h" }, [c.name + " ", h("span", { class: "apt-grade", "data-g": c.grade || "", text: c.grade ? c.grade + "급지" : "미정" })]));
-    p.appendChild(h("p", { class: "ru-muted", text: c.umd + " · " + (M.names[c.sgg] || c.sgg) + (c.built ? " · " + c.built + "년 준공" : "") + (M.bench[c.id] ? " · 기준 단지" : "") }));
+    p.appendChild(h("h3", { class: "apt-m-h" }, [c.name + " ", h("span", { class: "apt-grade", "data-g": c.grade ? Math.floor(c.grade) : "", text: c.grade ? gradeText(c.grade) : "미정" })]));
+    p.appendChild(h("p", { class: "ru-muted", text: place(c.sgg, c.umd) + (c.built ? " · " + c.built + "년 준공" : "") + (M.bench[c.id] ? " · 기준 단지" : "") }));
     var tabs = h("div", { class: "apt-tabs apt-m-tabs", role: "group", "aria-label": "평형" });
     c.sizes.forEach(function (s2) {
       var b = h("button", { type: "button", class: "apt-m-chip" + (s2 === z ? " apt-m-chip-on" : ""), "aria-pressed": s2 === z ? "true" : "false", text: s2.area + "㎡" });
