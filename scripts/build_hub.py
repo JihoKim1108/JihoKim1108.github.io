@@ -1,4 +1,4 @@
-"""Compose index.html from src/index.template.html + research-ui partials (single source of truth)."""
+"""Compose index.html and apt/index.html from src/*.template.html + research-ui partials (single source of truth)."""
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -10,6 +10,12 @@ DISCLAIMER = ("<p>정보 제공용이며 투자 권유가 아니다. 특정 종�
               "AI가 생성한 해석은 틀릴 수 있다. 미국 에이전트 출력은 공개 저작 기반 프레임워크를 적용한 AI 생성물이며 해당 인물의 실제 견해가 아니다.</p>")
 GENERATED = "<p>정적 페이지. 최신 회차 카드는 각 보고서의 <code>latest.json</code>을 읽는다.</p>"
 
+APT_SOURCES = ("<p>국토교통부 아파트 매매·전월세 실거래가 공개 API(공공데이터포털). 매물·호가는 수집하지 않는다. "
+               "정책 표는 정부 발표를 보고 직접 갱신한다.</p>")
+APT_DISCLAIMER = ("<p>정보 제공용이며 투자 권유가 아니다. 시세는 실거래 중위값이라 실제 호가와 다를 수 있고, 대출·세금은 일반 규칙으로 계산한 "
+                  "추정치다. 급지 등급은 직접 만든 초안이다. 실제 거래 전에는 은행·세무사·구청에 확인해야 한다.</p>")
+APT_GENERATED = "<p>정적 페이지. 실거래 데이터는 GitHub Actions가 매주 갱신한다(<code>apt/data/market.json</code>). 계산은 브라우저에서 한다.</p>"
+
 
 def partial(name: str, **kw: str) -> str:
     s = (UI / "partials" / name).read_text(encoding="utf-8").rstrip("\n")
@@ -18,15 +24,23 @@ def partial(name: str, **kw: str) -> str:
     return s
 
 
-def build() -> str:
-    t = (ROOT / "src" / "index.template.html").read_text(encoding="utf-8")
+def compose(template: str, cur_home: str, sources: str, disclaimer: str, generated: str) -> str:
+    t = (ROOT / "src" / template).read_text(encoding="utf-8")
     return (t.replace("{{HEAD}}", partial("head.html", ASSET="/assets/research-ui/v1/"))
-             .replace("{{SITE_HEADER}}", partial("site-header.html", CUR_HOME=' aria-current="page"', CUR_US="", CUR_KR=""))
-             .replace("{{SITE_FOOTER}}", partial("site-footer.html", SOURCES=SOURCES, DISCLAIMER=DISCLAIMER, GENERATED=GENERATED)))
+             .replace("{{SITE_HEADER}}", partial("site-header.html", CUR_HOME=cur_home, CUR_US="", CUR_KR=""))
+             .replace("{{SITE_FOOTER}}", partial("site-footer.html", SOURCES=sources, DISCLAIMER=disclaimer, GENERATED=generated)))
+
+
+def build() -> str:
+    return compose("index.template.html", ' aria-current="page"', SOURCES, DISCLAIMER, GENERATED)
+
+
+def build_apt() -> str:
+    return compose("apt.template.html", "", APT_SOURCES, APT_DISCLAIMER, APT_GENERATED)
 
 
 if __name__ == "__main__":
-    out = build()
-    assert "{{" not in out, "unfilled placeholder"
-    (ROOT / "index.html").write_text(out, encoding="utf-8")
-    print("index.html written", len(out), "bytes")
+    for path, out in ((ROOT / "index.html", build()), (ROOT / "apt" / "index.html", build_apt())):
+        assert "{{" not in out, f"unfilled placeholder in {path.name}"
+        path.write_text(out, encoding="utf-8")
+        print(path.relative_to(ROOT), "written", len(out), "bytes")

@@ -1,11 +1,30 @@
 # jihokim1108.github.io
 
-두 주간 리서치 프로젝트의 홈페이지.
+두 주간 리서치 프로젝트의 홈페이지와 아파트 급지 비교 페이지.
 
 - 미국: [us-market-council](https://github.com/JihoKim1108/us-market-council) → https://jihokim1108.github.io/us-market-council/
 - 한국: [kr-analyst-weekly](https://github.com/JihoKim1108/kr-analyst-weekly) → https://jihokim1108.github.io/kr-analyst-weekly/
+- 부동산: 이 저장소의 `apt/` → https://jihokim1108.github.io/apt/
 
-각 프로젝트는 자기 저장소의 GitHub Actions로 따로 배포된다. 이 저장소는 루트(`/`)의 정적 `index.html` 한 장만 담는다.
+미국·한국은 자기 저장소의 GitHub Actions로 따로 배포된다. 이 저장소는 루트(`/`)의 정적 `index.html`과 `apt/` 페이지를 담는다.
+
+## 아파트 급지 비교 (`apt/`)
+
+한계 시세(같은 현금으로 평수를 줄여서라도 상급지로 갈 수 있는 가격)와 2년 실거주 갈아타기 시나리오를 계산한다.
+
+| 파일 | 내용 | 누가 고치나 |
+|---|---|---|
+| `apt/data/market.json` | 단지·평형별 6개월 중위 시세, 거래량, 전세 중위, 월별 중위 | `scripts/apt_collect.py`가 매주 생성 |
+| `apt/data/config.json` | 수집 지역(LAWD_CD)과 기준 단지 5곳 | 직접 |
+| `apt/data/grades.csv` | 급지 등급표(단지 → 동 → 구 순서로 찾음) | 직접 |
+| `apt/data/policy.json` | 지역별 토허·조정·투기과열, 대출 규칙 | 정책 발표 때 직접 |
+| `apt/calc.js` | 대출 한도, 취득세, 중개보수, 필요 현금, 한계 시세, 시나리오 | |
+| `apt/app.js`, `apt/apt.css` | 화면 | |
+| `src/apt.template.html` | 페이지 원본 → `python3 scripts/build_hub.py` → `apt/index.html` | |
+
+- 데이터: `.github/workflows/apt-data.yml`이 매주 토요일 국토교통부 매매·전월세 실거래 API로 수집해 `market.json`을 커밋한다. 시크릿 `MOLIT_SERVICE_KEY`(공공데이터포털 인증키)가 필요하다. 지역 하나가 실패하면 그 지역은 지난 데이터를 쓰고 페이지에 경고를 띄운다.
+- 예시 데이터: `python3 scripts/apt_collect.py --sample`. 화면 확인용 가짜 숫자이며 페이지에 '예시 데이터' 알림이 뜬다.
+- 테스트: `python3 -m pytest tests/test_apt_collect.py`, `node --test tests/apt_calc.test.mjs`
 
 ## 디자인 시스템 (research-ui v1)
 
