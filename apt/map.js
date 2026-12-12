@@ -343,7 +343,7 @@
         return h("li", null, [b, h("span", { text: place(c.sgg, c.umd) + " · " + tot(c) + "건" })]);
       })));
     } else {
-      p.appendChild(h("p", { class: "ru-muted", text: "이 지역은 거래량·평당가만 모은다. 단지별 시세는 config.json의 regions에 넣은 지역에서 나온다." }));
+      p.appendChild(h("p", { class: "ru-muted", text: "이 지역은 지역 단위 거래량·평당가와 동별 급지만 보여 준다. 단지별 시세와 한계 시세 계산은 아직 마포·성동·용산·동작·강동구와 용인 수지구 단지만 대상이다." }));
     }
   }
   /* 한 구의 동 급지(같은 급지의 동은 하나로 묶음), 높은 급지 순 */
