@@ -45,7 +45,7 @@ jobs:
         run: pip install requests pytest
       - name: Test
         run: |
-          python -m pytest -q tests/test_apt_collect.py tests/test_apt_history.py
+          python -m pytest -q tests/test_apt_collect.py tests/test_apt_history.py tests/test_apt_places.py
           node --test tests/apt_calc.test.mjs
       - name: Collect
         if: ${{ !inputs.history_only && !inputs.osm_only }}
@@ -64,15 +64,22 @@ jobs:
       # 노선 모양·단지 위치 원본(키 없는 공개 Overpass API). 손질은 build_transit.py·build_places.py가 한다.
       - name: OSM
         if: ${{ inputs.osm_only }}
-        run: python scripts/fetch_osm.py
+        run: |
+          python scripts/fetch_osm.py
+          python scripts/build_transit.py
+      # 단지 위치: 새로 생긴 단지도 OSM 단지 이름으로 위치를 찾는다(외부 호출 없음).
+      - name: Places
+        if: ${{ !inputs.history_only }}
+        continue-on-error: true
+        run: python scripts/build_places.py
       - name: Commit
         run: |
-          if [ -z "$(git status --porcelain apt/data/market.json apt/data/kapt.json apt/data/history.json apt/data/src)" ]; then echo "변경 없음"; exit 0; fi
+          if [ -z "$(git status --porcelain apt/data/market.json apt/data/kapt.json apt/data/history.json apt/data/src apt/data/places.json apt/data/transit.json)" ]; then echo "변경 없음"; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add apt/data/market.json
           # 없는 파일이 하나라도 섞이면 git add 전체가 실패하므로 하나씩 더한다.
-          for f in apt/data/kapt.json apt/data/history.json apt/data/src; do [ -e "$f" ] && git add "$f"; done
+          for f in apt/data/kapt.json apt/data/history.json apt/data/src apt/data/places.json apt/data/transit.json; do [ -e "$f" ] && git add "$f"; done
           git commit -m "apt: 실거래 데이터 갱신 $(date -u +%Y-%m-%d)"
           git pull --rebase origin "${GITHUB_REF_NAME}"
           git push

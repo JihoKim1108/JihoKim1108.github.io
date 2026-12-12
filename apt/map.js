@@ -238,15 +238,20 @@
     document.addEventListener("keydown", function (e) { if (e.key === "Escape" && isOn() && !fsEl()) apply(false); });
   }
 
-  /* 지하철 노선: transit.json의 edges(이웃 역끼리 곧게 이은 선, 실제 선로 모양은 아니다)를 노선 색으로 그린다.
+  /* 지하철 노선: transit.json의 paths(OpenStreetMap 선로 모양)를 노선 색으로 그린다. paths가 없으면 edges(이웃 역끼리 곧게 이은 선)로.
      같은 색 선이 한 덩어리로 보이게 노선마다 하나의 MultiPolyline으로 묶고, 아래에 바탕색 테두리를 깔아
      급지 색 위에서도 선이 떠 보이게 한다. */
   function buildLines() {
     var L = window.L, T = M.transit;
     M.lines = null; M.lineCore = [];
-    if (!T || !T.edges) return;
+    if (!T || (!T.edges && !T.paths)) return;
     var by = {}, all = [];
-    T.edges.forEach(function (e) {
+    if (T.paths) {
+      // 실제 선로 모양(OpenStreetMap 노선 자료를 줄인 것)
+      Object.keys(T.paths).forEach(function (k) {
+        T.paths[k].forEach(function (seg) { (by[k] = by[k] || []).push(seg); all.push(seg); });
+      });
+    } else T.edges.forEach(function (e) {
       var a = T.stations[e[1]], b = T.stations[e[2]], seg = [[a[1], a[2]], [b[1], b[2]]];
       (by[e[0]] = by[e[0]] || []).push(seg); all.push(seg);
     });
@@ -286,7 +291,7 @@
     M.map.on("click focus", function () { M.map.scrollWheelZoom.enable(); });
     M.map.on("mouseout blur", function () { M.map.scrollWheelZoom.disable(); });
     M.map.attributionControl.setPrefix(false);
-    M.map.attributionControl.addAttribution("경계: 통계청 SGIS(공공누리 1유형), 가공 vuski/admdongkor(CC BY 4.0) · 역·노선: 국가철도공단 레일포털 · 지도: Leaflet");
+    M.map.attributionControl.addAttribution("경계: 통계청 SGIS(공공누리 1유형), 가공 vuski/admdongkor(CC BY 4.0) · 역: 국가철도공단 레일포털 · 선로 모양·단지 위치: OpenStreetMap(ODbL) · 지도: Leaflet");
     // 배경 지도(도로·지명): OpenStreetMap 표준 타일(키 없음, 출처 표기 필수). 늘 깔되 회색으로 옅게 누르고,
     // 멀리서 볼 때는 더 옅게 한다. 다크 테마에서는 반전한다(apt.css).
     var tattr = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 기여자';
@@ -338,19 +343,27 @@
     M.cx = L.layerGroup();
     M.markers = {};
     M.change = {};
+    var PL = (M.places && M.places.p) || {};
+    M.approx = 0;
     M.S.market.complexes.forEach(function (c, i) {
-      var pts = M.dongCenter[c.sgg + "|" + dkey(c.umd)], base;
-      if (pts) base = L.latLng(pts.reduce(function (a, p) { return a + p.lat; }, 0) / pts.length, pts.reduce(function (a, p) { return a + p.lng; }, 0) / pts.length);
-      else base = M.sggCenter[c.sgg];
-      if (!base) return;
-      var ang = (i * 137.5) * Math.PI / 180, rr = 0.0035 * (1 + (i % 3));
-      var ll = L.latLng(base.lat + Math.sin(ang) * rr, base.lng + Math.cos(ang) * rr * 1.25);
+      var ll, pl = PL[c.id], approx = !pl;
+      if (pl) ll = L.latLng(pl[0], pl[1]);
+      else {
+        // 위치를 못 찾은 단지: 동 중심 둘레에 흩어 놓는다(실제 위치가 아니라서 점선 테두리로 구분한다).
+        var pts = M.dongCenter[c.sgg + "|" + dkey(c.umd)], base;
+        if (pts) base = L.latLng(pts.reduce(function (a, p) { return a + p.lat; }, 0) / pts.length, pts.reduce(function (a, p) { return a + p.lng; }, 0) / pts.length);
+        else base = M.sggCenter[c.sgg];
+        if (!base) return;
+        var ang = (i * 137.5) * Math.PI / 180, rr = 0.0035 * (1 + (i % 3));
+        ll = L.latLng(base.lat + Math.sin(ang) * rr, base.lng + Math.cos(ang) * rr * 1.25);
+        M.approx++;
+      }
       var n = c.sizes.reduce(function (a, z) { return a + z.n24; }, 0);
       var ch = M.change[c.id] = cxChange(c);
       var m = L.circleMarker(ll, { pane: "aptPoints", radius: Math.max(5, Math.min(14, 3 + Math.sqrt(n) * 1.3)), weight: M.bench[c.id] ? 3 : 1.5,
-        className: "apt-m-cx apt-m-ch-" + chKey(ch.v) + (M.bench[c.id] ? " apt-m-bench" : ""), fillOpacity: 1 });
+        className: "apt-m-cx apt-m-ch-" + chKey(ch.v) + (M.bench[c.id] ? " apt-m-bench" : "") + (approx ? " apt-m-approx" : ""), fillOpacity: 1 });
       var z = c.sizes.filter(function (z) { return z.area >= 80 && z.area <= 90; })[0] || c.sizes[c.sizes.length - 1];
-      m.bindTooltip(c.name + (c.hh ? " (" + c.hh.toLocaleString("ko-KR") + "세대)" : "") + " · " + z.area + "㎡ " + won(z.med) + " · " + chText(ch) + (M.bench[c.id] ? " · 기준 단지" : ""), { className: "apt-m-tip" });
+      m.bindTooltip(c.name + (c.hh ? " (" + c.hh.toLocaleString("ko-KR") + "세대)" : "") + " · " + z.area + "㎡ " + won(z.med) + " · " + chText(ch) + (M.bench[c.id] ? " · 기준 단지" : "") + (approx ? " · 위치 근사(동 안 어딘가)" : ""), { className: "apt-m-tip" });
       m.on("click", function () { selectComplex(c.id); });
       m.addTo(M.cx);
       M.markers[c.id] = m;
@@ -456,6 +469,8 @@
     var cxl = h("span", { class: "apt-m-legend-row" }, [h("span", { class: "apt-m-legend-title", text: "단지 점: ㎡당 시세 등락 (" + w.recent + ", 그 전 6개월 대비)" })]);
     CH_STEPS.forEach(function (x) { cxl.appendChild(h("span", { class: "apt-m-key" }, [h("span", { class: "apt-m-dot apt-m-ch-" + x[1] }), x[2]])); });
     cxl.appendChild(h("span", { class: "apt-m-key" }, [h("span", { class: "apt-m-dot apt-m-ch-x" }), "거래 적어 판단 보류"]));
+    if (M.approx) cxl.appendChild(h("span", { class: "apt-m-key", title: "OpenStreetMap에서 같은 이름의 단지를 찾지 못해 동 안 어딘가에 놓은 점" },
+      [h("span", { class: "apt-m-dot apt-m-dot-approx" }), "점선 테두리: 위치 근사 (" + M.approx.toLocaleString("ko-KR") + "곳)"]));
     box.appendChild(cxl);
     var lay = h("span", { class: "apt-m-layers" });
     [["lines", "지하철 노선", "apt-m-sw-line"], ["biz", "업무지구", "apt-m-sw-biz"]].forEach(function (x) {
@@ -804,8 +819,9 @@
     prepare(S);
     // 역 자료는 없어도 지도는 그린다(교통 지표만 빈다).
     var transit = fetch("/apt/data/transit.json").then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
-    Promise.all([getGeo("sgg.json"), getGeo("sido.json"), getGeo("dong.json"), transit])
-      .then(function (g) { M.geo = { sgg: g[0], sido: g[1], dong: g[2] }; M.transit = g[3]; build(); bindControls(); bindSearch(); bindFullscreen(); })
+    var places = fetch("/apt/data/places.json").then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+    Promise.all([getGeo("sgg.json"), getGeo("sido.json"), getGeo("dong.json"), transit, places])
+      .then(function (g) { M.geo = { sgg: g[0], sido: g[1], dong: g[2] }; M.transit = g[3]; M.places = g[4]; build(); bindControls(); bindSearch(); bindFullscreen(); })
       .catch(function (e) { if (window.console) console.error(e); $("apt-map").textContent = "지도를 그리지 못했다: " + (e.message || e); });
   }
   if (window.AptData) start(window.AptData);

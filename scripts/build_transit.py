@@ -3,7 +3,8 @@
 
 노선 연결선: 원본에는 역 순서가 없어서, 노선마다 역들을 가장 짧게 잇는 나무(최소 신장 트리)로 이웃 역을 찾고,
 그 방식이 틀리는 곳(순환선 2호선, 6호선 응암 순환, 지선 분기점 등)은 EDGE_FIX에서 이름으로 바로잡는다.
-선은 역과 역을 곧게 이은 것이라 실제 선로 모양과는 다르다.
+연결선(edges)은 역과 역을 곧게 이은 것이라 실제 선로 모양과는 다르다. 그래서 지도는 OpenStreetMap 노선 자료
+(apt/data/src/osm_rail.json, fetch_osm.py로 받음)를 줄인 실제 선로 모양(paths)을 먼저 쓰고, 없으면 edges를 쓴다.
 
 원본: 국가철도공단 철도산업정보센터(레일포털) '전체_도시철도역사정보' (공공데이터포털 전국도시철도역사정보표준데이터,
 이용허락범위 제한 없음). 수도권에 필요한 열만 apt/data/src/rail_stations.csv로 옮겨 커밋해 두고, 원본에 아직 없는
@@ -21,6 +22,7 @@ import json
 import math
 import re
 import sys
+from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -208,7 +210,115 @@ def build() -> dict:
         "lines": lines,
         "stations": rows,
         "edges": line_edges(rows, lines),
-    }
+    } | _with_paths(lines)
+
+
+def _with_paths(lines: list[str]) -> dict:
+    paths, meta = osm_paths(lines)
+    return {"paths": paths, "paths_meta": meta} if paths else {}
+
+
+# OpenStreetMap 노선(route relation) 이름 → 지도 노선 이름. 위에서부터 먼저 맞는 것.
+OSM_LINE_RULES = [
+    (r"신분당", "신분당선"), (r"GTX\s*-?\s*A|수도권\s*광역급행철도\s*A", "GTX-A"),
+    (r"수인\s*[·ㆍ.]?\s*분당|분당선|수인선", "수인분당선"), (r"경의\s*[·ㆍ.]?\s*중앙|경의선", "경의중앙선"),
+    (r"경춘", "경춘선"), (r"경강", "경강선"), (r"서해", "서해선"), (r"공항철도|공항선", "공항철도"),
+    (r"김포\s*(골드|도시철도)", "김포골드라인"), (r"신림선", "신림선"), (r"우이\s*신설", "우이신설선"),
+    (r"의정부", "의정부경전철"), (r"에버라인|용인\s*경전철", "용인에버라인"),
+    (r"인천\s*(도시철도|지하철)?\s*1\s*호선", "인천1호선"), (r"인천\s*(도시철도|지하철)?\s*2\s*호선", "인천2호선"),
+    (r"(?<![0-9])([1-9])\s*호선", None),  # 서울·수도권 1~9호선
+]
+OSM_SKIP = re.compile(r"KTX|SRT|ITX|무궁화|새마을|누리로|관광|자기부상|화물|트램|tram", re.I)
+SIMPLIFY_M = 14  # 선로를 줄이는 허용 오차(m). 지도 축척에서 눈에 띄지 않는 정도
+
+
+def osm_line(route: dict) -> str | None:
+    text = " ".join(route.get(k, "") for k in ("name", "ref", "network"))
+    if OSM_SKIP.search(text) or route.get("route") == "tram":
+        return None
+    for pat, line in OSM_LINE_RULES:
+        m = re.search(pat, route.get("name", ""))
+        if m:
+            return line or f"{m.group(1)}호선"
+    return None
+
+
+def _dp(pts: list, tol_m: float) -> list:
+    """더글라스-포이커 줄이기(위경도를 미터 근사로)."""
+    if len(pts) < 3:
+        return pts
+    k = 111320 * math.cos(math.radians(pts[0][0]))
+    xy = [((p[1]) * k, p[0] * 111320) for p in pts]
+    keep = [False] * len(pts)
+    keep[0] = keep[-1] = True
+    stack = [(0, len(pts) - 1)]
+    while stack:
+        a, b = stack.pop()
+        ax, ay = xy[a]; bx, by = xy[b]
+        dx, dy = bx - ax, by - ay
+        L2 = dx * dx + dy * dy or 1e-9
+        best, bi = 0.0, -1
+        for i in range(a + 1, b):
+            px, py = xy[i]
+            t = max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / L2))
+            d = math.hypot(px - (ax + t * dx), py - (ay + t * dy))
+            if d > best:
+                best, bi = d, i
+        if best > tol_m and bi > 0:
+            keep[bi] = True
+            stack += [(a, bi), (bi, b)]
+    return [p for p, kp in zip(pts, keep) if kp]
+
+
+def _chain(ways: list[list]) -> list[list]:
+    """끝점이 맞닿는 선로 조각을 이어 긴 선으로 만든다(그릴 선 수를 줄인다)."""
+    def key(p):
+        return (round(p[0], 5), round(p[1], 5))
+    ends = defaultdict(list)
+    for i, w in enumerate(ways):
+        ends[key(w[0])].append(i); ends[key(w[-1])].append(i)
+    used = [False] * len(ways)
+    out = []
+    for i in range(len(ways)):
+        if used[i]:
+            continue
+        used[i] = True
+        line = list(ways[i])
+        for direction in (0, 1):
+            while True:
+                tip = key(line[-1])
+                nxt = [j for j in ends[tip] if not used[j]] if len(ends[tip]) == 2 else []
+                if not nxt:
+                    break
+                j = nxt[0]; used[j] = True
+                w = ways[j] if key(ways[j][0]) == tip else ways[j][::-1]
+                line += w[1:]
+            line.reverse()
+        out.append(line)
+    return out
+
+
+def osm_paths(lines: list[str]) -> tuple[dict, dict]:
+    src = DATA / "src" / "osm_rail.json"
+    if not src.exists():
+        return {}, {}
+    osm = json.loads(src.read_text(encoding="utf-8"))
+    per = defaultdict(set)
+    names = defaultdict(set)
+    for r in osm["routes"]:
+        ln = osm_line(r)
+        if ln in lines:
+            per[ln].update(r["ways"])
+            names[ln].add(r["name"])
+    paths = {}
+    for ln, wids in per.items():
+        segs = [osm["ways"][w] for w in sorted(wids) if w in osm["ways"]]
+        chained = _chain(segs)
+        simp = [[[round(p[0], 5), round(p[1], 5)] for p in _dp(c, SIMPLIFY_M)] for c in chained]
+        paths[str(lines.index(ln))] = [c for c in simp if len(c) >= 2]
+    meta = {"source": "© OpenStreetMap contributors (ODbL)", "fetched": osm.get("fetched"),
+            "lines": sorted(per), "missing": sorted(set(lines) - set(per))}
+    return paths, meta
 
 
 def main(argv: list[str]) -> int:
@@ -220,6 +330,9 @@ def main(argv: list[str]) -> int:
     out = build()
     OUT.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"transit.json: 역 {len(out['stations'])}곳, 노선 {len(out['lines'])}개, 연결선 {len(out['edges'])}개")
+    if out.get("paths"):
+        pm = out["paths_meta"]
+        print(f"  실제 선로 모양: {len(pm['lines'])}개 노선, 점 {sum(len(c) for v in out['paths'].values() for c in v)}개, 빠진 노선 {pm['missing']}")
     return 0
 
 
