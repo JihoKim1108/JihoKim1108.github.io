@@ -228,3 +228,21 @@ def test_attach_households_backs_off_once_then_slows(tmp_path, monkeypatch):
     ac.attach_households("k", cx, [], pause=0, backoff=5)
     assert [c.get("hh") for c in cx] == [40, 70, 100]
     assert slept == [5, 1.0]             # 새 연결로 바로 한 번, 쉬고 한 번 더 불러 받은 뒤로는 1초 간격
+
+
+def test_households_only_keeps_trades_and_skips_trade_api(tmp_path, monkeypatch):
+    out = tmp_path / "market.json"
+    out.write_text(json.dumps({"meta": {"sample": False, "warnings": ["세대수: 지난 경고", "다른 경고"]},
+                               "complexes": [{"id": "a", "sgg": "11440", "sizes": [{"n24": 3}]}]}, ensure_ascii=False), encoding="utf-8")
+    monkeypatch.setattr(ac, "OUT", out)
+    monkeypatch.setenv("MOLIT_SERVICE_KEY", "k")
+    monkeypatch.setattr(ac, "fetch_region", lambda *a, **k: pytest.fail("실거래 API를 부르면 안 된다"))
+
+    def fake_attach(key, cx, warnings, **kw):
+        cx[0]["hh"] = 120
+        warnings.append("세대수: 새 경고")
+    monkeypatch.setattr(ac, "attach_households", fake_attach)
+    assert ac.main(["--households-only"]) == 0
+    got = json.loads(out.read_text(encoding="utf-8"))
+    assert got["complexes"][0]["hh"] == 120
+    assert got["meta"]["warnings"] == ["다른 경고", "세대수: 새 경고"]

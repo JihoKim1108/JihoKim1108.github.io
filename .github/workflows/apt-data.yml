@@ -6,8 +6,13 @@ name: apt-data
 
 on:
   schedule:
-    - cron: "30 1 * * 6"   # 매주 토요일 10:30 KST
+    - cron: "30 1 * * *"   # 매일 10:30 KST (실거래 API 하루 한 번 전체 수집)
   workflow_dispatch:
+    inputs:
+      households_only:
+        description: "세대수만 더 채우기 (실거래 API는 부르지 않음)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -37,7 +42,8 @@ jobs:
       - name: Collect
         env:
           MOLIT_SERVICE_KEY: ${{ secrets.MOLIT_SERVICE_KEY }}
-        run: python scripts/apt_collect.py
+          HOUSEHOLDS_ONLY: ${{ inputs.households_only && '1' || '' }}
+        run: python scripts/apt_collect.py ${HOUSEHOLDS_ONLY:+--households-only}
       - name: Commit
         run: |
           if git diff --quiet -- apt/data/market.json && [ -z "$(git status --porcelain apt/data/kapt.json)" ]; then echo "변경 없음"; exit 0; fi
