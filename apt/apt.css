@@ -149,6 +149,9 @@ path.apt-m-on { stroke: var(--ru-text); stroke-width: 2.5; }
 /* 확대(배경 지도 표시) 중에는 색을 옅게 해 도로·지명이 비치게 */
 .apt-m-detail path.apt-m-sgg, .apt-m-detail path.apt-m-dong { fill-opacity: .5; }
 .apt-m-detail path.apt-m-bx { fill-opacity: 0; }
+.apt-m-tiles { filter: grayscale(1) contrast(.95) brightness(1.04); }
+[data-theme="dark"] .apt-m-tiles { filter: grayscale(1) invert(1) brightness(.9) contrast(.9); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .apt-m-tiles { filter: grayscale(1) invert(1) brightness(.9) contrast(.9); } }
 path.apt-m-sido { stroke: var(--ru-text-2); fill: none; pointer-events: none; }
 path.apt-m-cx { fill: var(--mf); stroke: var(--ru-text); }
 path.apt-m-bench { stroke: var(--ru-chart-2); }
