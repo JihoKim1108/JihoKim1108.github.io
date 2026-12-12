@@ -1,4 +1,5 @@
 """Compose index.html and apt/index.html from src/*.template.html + research-ui partials (single source of truth)."""
+import hashlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -37,8 +38,16 @@ def build() -> str:
     return compose("index.template.html", "CUR_HOME", SOURCES, DISCLAIMER, GENERATED)
 
 
+def bust(html: str, names=("apt.css", "app.js", "map.js")) -> str:
+    """Pin /apt/ asset URLs to a content hash so a deploy reaches browsers that cached the old files."""
+    for n in names:
+        h = hashlib.sha256((ROOT / "apt" / n).read_bytes()).hexdigest()[:8]
+        html = html.replace(f'"/apt/{n}"', f'"/apt/{n}?v={h}"')
+    return html
+
+
 def build_apt() -> str:
-    return compose("apt.template.html", "CUR_APT", APT_SOURCES, APT_DISCLAIMER, APT_GENERATED)
+    return bust(compose("apt.template.html", "CUR_APT", APT_SOURCES, APT_DISCLAIMER, APT_GENERATED))
 
 
 if __name__ == "__main__":
