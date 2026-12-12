@@ -59,8 +59,22 @@
     pppy: { label: "평당가 1년 변화", steps: [-0.05, 0, 0.03, 0.06, 0.1],
       text: function (r) { return pct(r.ppp_yoy, true); } },
     voly: { label: "거래량 1년 변화", steps: [-0.2, 0, 0.15, 0.3, 0.5],
-      text: function (r) { return pct(r.yoy, true); } }
+      text: function (r) { return pct(r.yoy, true); } },
+    // 교통: 행정동 대표점에서 가장 가까운 전철역까지 직선거리(apt/data/transit.json). 구는 동 거리의 중위값.
+    transit: { label: "가장 가까운 전철역까지 거리 (동 중심에서 직선)", legend: function () {
+        return TBANDS.map(function (t) { return { b: t[1], t: t[2] }; }); },
+      bucket: function (r) { var d = M.sggTransit && M.sggTransit[r.code]; return d ? d.b : null; },
+      text: function (r) { var d = M.sggTransit && M.sggTransit[r.code]; return d ? "동 중위 " + meters(d.med) + " · 1km 안 동 " + d.near + "/" + d.n + "곳" : "역 자료 없음"; } }
   };
+  // 거리 구간: [상한 m, 색 단계, 범례]
+  var TBANDS = [[500, 1, "500m 안"], [1000, 3, "500m~1km"], [2000, 5, "1~2km"], [4000, 7, "2~4km"], [Infinity, 8, "4km 넘음"]];
+  function tbucket(d) { for (var i = 0; i < TBANDS.length; i++) if (d < TBANDS[i][0]) return TBANDS[i][1]; return 8; }
+  function meters(d) { return d >= 1000 ? (d / 1000).toFixed(1) + "km" : d + "m"; }
+  function stationText(i) {
+    var st = M.transit.stations[i];
+    return st[0] + "역 (" + st[3].map(function (k) { return M.transit.lines[k]; }).join("·") + ")";
+  }
+  function dongTransit(f) { return M.transit && M.transit.dong[f.properties.adm_cd2]; }
   function bucketOf(metric, r) {
     if (!r) return null;
     var m = METRICS[metric];
@@ -108,10 +122,20 @@
     var r = M.region[code], b = bucketOf(M.metric, r);
     return "apt-m-sgg apt-m-b" + (b || "x") + (M.sel && M.sel.type === "region" && M.sel.id === code ? " apt-m-on" : "");
   }
+  function dongClass(f) {
+    var b;
+    if (M.metric === "transit") { var t = dongTransit(f); b = t ? tbucket(t[0]) : null; }
+    else { var g = M.dongGrade[hkey(f.properties.sgg, f.properties.adm_nm.split(" ").pop())]; b = g ? gbucket(g) : null; }
+    return "apt-m-dong apt-m-b" + (b || "x");
+  }
   function restyle() {
     if (M.sgg) M.sgg.eachLayer(function (l) {
       var el = l.getElement && l.getElement();
       if (el) el.setAttribute("class", regionClass(l.feature.properties.sgg) + " leaflet-interactive");
+    });
+    if (M.dong) M.dong.eachLayer(function (l) {
+      var el = l.getElement && l.getElement();
+      if (el) el.setAttribute("class", dongClass(l.feature) + " leaflet-interactive");
     });
     renderLegend();
   }
@@ -192,7 +216,7 @@
     M.map.on("click focus", function () { M.map.scrollWheelZoom.enable(); });
     M.map.on("mouseout blur", function () { M.map.scrollWheelZoom.disable(); });
     M.map.attributionControl.setPrefix(false);
-    M.map.attributionControl.addAttribution("경계: 통계청 SGIS(공공누리 1유형), 가공 vuski/admdongkor(CC BY 4.0) · 지도: Leaflet");
+    M.map.attributionControl.addAttribution("경계: 통계청 SGIS(공공누리 1유형), 가공 vuski/admdongkor(CC BY 4.0) · 역: 국가철도공단 레일포털 · 지도: Leaflet");
     // 배경 지도(도로·지명): OpenStreetMap 표준 타일(키 없음, 출처 표기 필수). 확대했을 때만 깔고,
     // 회색조로 눌러 급지 색과 겹쳐도 읽히게 한다. 다크 테마에서는 반전한다(apt.css).
     var tattr = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 기여자';
@@ -213,13 +237,15 @@
     L.geoJSON(M.geo.sido, { interactive: false, style: function () { return { className: "apt-m-sido", weight: 1.4, fill: false }; } }).addTo(M.map);
 
     M.dong = L.geoJSON(M.geo.dong, {
-      style: function (f) {
-        var k = hkey(f.properties.sgg, f.properties.adm_nm.split(" ").pop()), g = M.dongGrade[k];
-        return { className: "apt-m-dong apt-m-b" + (g ? gbucket(g) : "x"), weight: 0.6, fillOpacity: 1 };
-      },
+      style: function (f) { return { className: dongClass(f), weight: 0.6, fillOpacity: 1 }; },
       onEachFeature: function (f, layer) {
         var nm = f.properties.adm_nm.split(" ").pop();
+        layer.on("add", function () { var e = layer.getElement(); if (e) e.setAttribute("class", dongClass(f) + " leaflet-interactive"); });
         layer.bindTooltip(function () {
+          if (M.metric === "transit") {
+            var t = dongTransit(f);
+            return place(f.properties.sgg, nm) + " · " + (t ? stationText(t[1]) + "까지 " + meters(t[0]) : "역 자료 없음");
+          }
           var k = hkey(f.properties.sgg, nm), g = M.dongGrade[k];
           return place(f.properties.sgg, nm) + " · " + (g ? gradeText(g) : "동 급지 없음");
         }, { sticky: true, className: "apt-m-tip" });
@@ -234,6 +260,17 @@
     });
     M.sggCenter = {};
     M.sgg.eachLayer(function (l) { M.sggCenter[l.feature.properties.sgg] = mainCenter(l); });
+    // 구별 교통: 동 거리의 중위값과 1km 안 동 수
+    M.sggTransit = {};
+    if (M.transit) {
+      var per = {};
+      M.geo.dong.features.forEach(function (f) { var t = dongTransit(f); if (t) (per[f.properties.sgg] = per[f.properties.sgg] || []).push(t[0]); });
+      Object.keys(per).forEach(function (code) {
+        var ds = per[code].sort(function (a, b) { return a - b; }), n = ds.length;
+        var med = n % 2 ? ds[(n - 1) / 2] : Math.round((ds[n / 2 - 1] + ds[n / 2]) / 2);
+        M.sggTransit[code] = { med: med, n: n, near: ds.filter(function (d) { return d <= 1000; }).length, b: tbucket(med) };
+      });
+    }
 
     M.cx = L.layerGroup();
     M.markers = {};
@@ -266,11 +303,20 @@
         .addTo(M.labels);
     });
 
+    // 전철역 점: 교통 지표에서 확대했을 때만.
+    M.stations = L.layerGroup();
+    if (M.transit) M.transit.stations.forEach(function (st, i) {
+      L.circleMarker([st[1], st[2]], { radius: st[3].length > 1 ? 5 : 4, weight: 1.5, className: "apt-m-stn", fillOpacity: 1 })
+        .bindTooltip(stationText(i), { className: "apt-m-tip" }).addTo(M.stations);
+    });
+
     function zoomLayers() {
-      var z = M.map.getZoom(), detail = z >= 11;
-      // 동 단위 급지는 급지 지표를 볼 때만 겹친다(다른 지표는 구 단위로만 모은다).
-      toggle(M.dong, M.metric === "grade" && z >= 10.5);
-      toggle(M.cx, z >= 10);
+      var z = M.map.getZoom(), detail = z >= 11, tr = M.metric === "transit";
+      // 동 단위 색은 급지·교통 지표를 볼 때만 겹친다(다른 지표는 구 단위로만 모은다).
+      toggle(M.dong, (M.metric === "grade" || tr) && z >= 10.5);
+      // 교통을 볼 때는 급지 색 단지 점 대신 역 점을 보인다.
+      toggle(M.cx, !tr && z >= 10);
+      toggle(M.stations, tr && z >= 11.5);
       toggle(M.labels, z >= 9.5 && !detail);
       // 확대하면 배경 지도를 깔고 색을 옅게 해 도로·지명이 비치게 한다.
       toggle(M.tiles, detail);
@@ -397,8 +443,9 @@
     }
     p.appendChild(h("div", { class: "apt-m-stats" }, [
       stat("6개월 중위 평당가", won(r.ppp6), "1년 전 대비 " + pct(r.ppp_yoy, true)),
-      stat("최근 12개월 거래", (r.n12 || 0).toLocaleString("ko-KR") + "건", "전년 대비 " + pct(r.yoy, true)),
-      stat("해제 거래 비율", pct(r.cancel_ratio), r.newhigh_ratio !== null && r.newhigh_ratio !== undefined ? "신고가 비율 " + pct(r.newhigh_ratio) : null)]));
+      stat("12개월 거래", (r.n12 || 0).toLocaleString("ko-KR") + "건", "전년 대비 " + pct(r.yoy, true)),
+      stat("해제 거래 비율", pct(r.cancel_ratio), r.newhigh_ratio !== null && r.newhigh_ratio !== undefined ? "신고가 비율 " + pct(r.newhigh_ratio) : null),
+      M.sggTransit && M.sggTransit[code] ? stat("전철역까지 (동 중위)", meters(M.sggTransit[code].med), "1km 안 동 " + M.sggTransit[code].near + "/" + M.sggTransit[code].n + "곳") : null]));
     var months = r.monthly.map(function (m) { return m.ym; });
     p.appendChild(comboChart(months, r.monthly.map(function (m) { return m.n; }), r.monthly.map(function (m) { return m.ppp; }), "거래량", "평당가 중위"));
     var cxs = M.S.market.complexes.filter(function (c) { return c.sgg === code; });
@@ -484,7 +531,7 @@
       var pr = l.feature.properties, nm = pr.adm_nm.split(" ").pop(), sgg = pr.sgg;
       idx.push({ kind: "동", label: place(sgg, nm), sub: "", key: nrm(nm) + "|" + nrm(place(sgg, nm)),
         go: function () {
-          if (M.metric !== "grade") { var r = document.querySelector('input[name="mapMetric"][value="grade"]'); if (r) { r.checked = true; M.metric = "grade"; restyle(); } }
+          if (M.metric !== "grade" && M.metric !== "transit") { var r = document.querySelector('input[name="mapMetric"][value="grade"]'); if (r) { r.checked = true; M.metric = "grade"; restyle(); } }
           M.map.fitBounds(l.getBounds(), { padding: [24, 24], maxZoom: 14 });
           selectRegion(sgg);
         } });
@@ -542,8 +589,10 @@
   function start(S) {
     if (M.S || !$("apt-map")) return;
     prepare(S);
-    Promise.all([getGeo("sgg.json"), getGeo("sido.json"), getGeo("dong.json")])
-      .then(function (g) { M.geo = { sgg: g[0], sido: g[1], dong: g[2] }; build(); bindControls(); bindSearch(); bindFullscreen(); })
+    // 역 자료는 없어도 지도는 그린다(교통 지표만 빈다).
+    var transit = fetch("/apt/data/transit.json").then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+    Promise.all([getGeo("sgg.json"), getGeo("sido.json"), getGeo("dong.json"), transit])
+      .then(function (g) { M.geo = { sgg: g[0], sido: g[1], dong: g[2] }; M.transit = g[3]; build(); bindControls(); bindSearch(); bindFullscreen(); })
       .catch(function (e) { if (window.console) console.error(e); $("apt-map").textContent = "지도를 그리지 못했다: " + (e.message || e); });
   }
   if (window.AptData) start(window.AptData);

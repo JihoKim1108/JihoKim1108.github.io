@@ -486,20 +486,24 @@
 
   function renderVolume() {
     var out = clear($("apt-vol-out"));
-    out.appendChild(table(["지역", "최근 12개월", "전년 대비", "해제 비율", "신고가 비율", "월별 거래"], S.market.regions.map(function (r) {
+    var vw = S.market.vol_window, short = function (ym) { return ym.slice(2).replace("-", "."); };
+    var nLabel = vw ? "12개월 (" + short(vw[0]) + "~" + short(vw[1]) + ")" : "최근 12개월";
+    out.appendChild(table(["지역", nLabel, "전년 대비", "해제 비율", "신고가 비율", "월별 거래"], S.market.regions.map(function (r) {
       var yoy = r.yoy;
-      return h("tr", null, [h("td", { "data-label": "지역", text: r.name }), h("td", { class: "num", "data-label": "최근 12개월", text: r.n12.toLocaleString("ko-KR") + "건" }),
+      return h("tr", null, [h("td", { "data-label": "지역", text: r.name }), h("td", { class: "num", "data-label": nLabel, text: r.n12.toLocaleString("ko-KR") + "건" }),
         h("td", { class: "num", "data-label": "전년 대비" }, [yoy === null ? "–" : h("span", { class: "ru-chg " + (yoy > 0 ? "up" : yoy < 0 ? "down" : "flat"), text: (yoy > 0 ? "+" : "") + (yoy * 100).toFixed(1) + "%" })]),
         h("td", { class: "num", "data-label": "해제 비율", text: pct(r.cancel_ratio) }), h("td", { class: "num", "data-label": "신고가 비율", text: pct(r.newhigh_ratio) }),
-        h("td", { "data-label": "월별 거래" }, [spark(r.monthly)])]);
+        h("td", { "data-label": "월별 거래" }, [spark(r.monthly, vw && vw[1])])]);
     })));
     if (window.ResearchUI && window.ResearchUI.moreRows) window.ResearchUI.moreRows(out.querySelector("table"), 10, "전체 지역 보기");
   }
-  function spark(monthly) {
+  function spark(monthly, lastFull) {
     var W = 120, H = 28, max = Math.max.apply(null, monthly.map(function (m) { return m.n; }).concat(1)), bw = W / monthly.length;
     return s("svg", { viewBox: "0 0 " + W + " " + H, class: "apt-spark", width: W, height: H, role: "img", "aria-label": "월별 거래 건수" }, monthly.map(function (m, i) {
       var bh = H * m.n / max;
-      return s("rect", { x: (i * bw + 0.5).toFixed(1), y: (H - bh).toFixed(1), width: (bw - 1).toFixed(1), height: bh.toFixed(1) }, [s("title", { text: m.ym + " " + m.n + "건" })]);
+      var prov = lastFull && m.ym > lastFull;  // 신고 기한(계약 후 30일)이 안 지난 달
+      return s("rect", { x: (i * bw + 0.5).toFixed(1), y: (H - bh).toFixed(1), width: (bw - 1).toFixed(1), height: bh.toFixed(1), class: prov ? "prov" : "" },
+        [s("title", { text: m.ym + " " + m.n + "건" + (prov ? " (아직 신고 중)" : "") })]);
     }));
   }
 

@@ -79,6 +79,7 @@
 .apt-sw-target { height: 10px; width: 10px; border-radius: 50%; background: var(--ru-stance-up); }
 .apt-pt-label { fill: var(--ru-text); font-size: 11px; font-family: var(--ru-font); }
 .apt-spark rect { fill: var(--ru-chart-1); }
+.apt-spark rect.prov { opacity: .35; }
 
 /* 전국 지도 */
 .apt-m-controls { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--ru-s2) var(--ru-s4); align-items: center; margin-bottom: var(--ru-s3); }
@@ -156,6 +157,8 @@ path.apt-m-on { stroke: var(--ru-text); stroke-width: 2.5; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .apt-m-tiles { filter: grayscale(1) invert(1) brightness(.9) contrast(.9); } }
 path.apt-m-sido { stroke: var(--ru-text-2); fill: none; pointer-events: none; }
 path.apt-m-cx { fill: var(--mf); stroke: var(--ru-text); }
+path.apt-m-stn { fill: var(--ru-surface); stroke: var(--ru-text); }
+path.apt-m-stn:hover { fill: var(--ru-text); }
 path.apt-m-bench { stroke: var(--ru-chart-2); }
 .leaflet-tooltip.apt-m-tip { background: var(--ru-surface); color: var(--ru-text); border: 1px solid var(--ru-border); box-shadow: none; font-size: var(--ru-fs-12); }
 .leaflet-tooltip.apt-m-tip::before { display: none; }

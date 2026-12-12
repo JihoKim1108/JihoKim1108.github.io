@@ -21,7 +21,7 @@ TRADE_XML = """<?xml version="1.0" encoding="UTF-8"?><response><header><resultCo
 <dealYear>2026</dealYear><dealMonth>11</dealMonth><dealDay>20</dealDay><buildYear>2014</buildYear><dealingGbn>직거래</dealingGbn></item>
 </items><numOfRows>1000</numOfRows><pageNo>1</pageNo><totalCount>4</totalCount></body></response>"""
 
-CFG = {"trade_months": 24, "rent_months": 12, "median_months": 6,
+CFG = {"trade_months": 24, "rent_months": 12, "median_months": 6, "volume_lag": 0,
        "benchmarks": [{"label": "마포래미안푸르지오", "sgg": "11440", "umd": "아현동", "match": ["마포래미안푸르지오"], "area": 84}]}
 
 
@@ -74,6 +74,19 @@ def test_map_regions_and_trends():
     assert gangnam["ppp6"] == round(300000 / 84.9 * ac.PYEONG)
     assert gangnam["ppp_yoy"] == round(gangnam["ppp6"] / round(250000 / 84.9 * ac.PYEONG) - 1, 3)
     assert gangnam["monthly"][-2]["ppp"] == gangnam["ppp6"]
+
+
+def test_volume_window_skips_unreported_months():
+    t = lambda date, cancel=False: {"sgg": "11440", "umd": "아현동", "name": "A", "area": 84.9, "price": 100000,  # noqa: E731
+                                    "date": date, "built": 2014, "floor": 3, "cancel": cancel}
+    trades = [t("2026-12-01"), t("2026-11-01"), t("2026-10-01"), t("2026-10-02", True), t("2025-10-01"), t("2025-10-02")]
+    cfg = dict(CFG, trade_months=26, show_months=24, volume_lag=2)
+    agg = ac.aggregate(trades, [], "2026-12", cfg, ["11440"])
+    (r,) = agg["regions"]
+    assert agg["vol_window"] == ["2025-11", "2026-10"]
+    assert r["n12"] == 1 and r["prev12"] == 2 and r["yoy"] == -0.5      # 11·12월(신고 기한 전)은 빼고 센다
+    assert r["cancel_ratio"] == 0.5
+    assert len(r["monthly"]) == 24 and r["monthly"][-1]["n"] == 1        # 월별 막대는 그대로 보여 준다
 
 
 def test_merge_split_complex():

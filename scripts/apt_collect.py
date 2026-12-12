@@ -357,9 +357,13 @@ def aggregate(trades: list[dict], rents: list[dict], end_ym: str, cfg: dict, reg
     detail = set(region_codes if detail_codes is None else detail_codes)
     med_n = cfg.get("median_months", 6)
     recent = set(months_back(end_ym, med_n))
-    last12 = set(months_back(end_ym, 12))
-    prev12 = set(months_back(ym_add(end_ym, -12), 12))
-    all_months = months_back(end_ym, cfg.get("trade_months", 24))
+    show_n = cfg.get("show_months", cfg.get("trade_months", 24))
+    all_months = months_back(end_ym, show_n)
+    # 거래량(n12·전년 대비)은 신고 기한(계약 후 30일)이 지난 달까지만 센다. 이번 달·지난달은 아직 덜 신고돼서
+    # 그대로 넣으면 최근 12개월이 실제보다 적고, 다 신고된 작년과 비교해 전년 대비가 과하게 떨어져 보인다.
+    vol_end = ym_add(end_ym, -cfg.get("volume_lag", 2))
+    last12 = set(months_back(vol_end, 12))
+    prev12 = set(months_back(ym_add(vol_end, -12), 12))
 
     # 실거래에서 1·2·3단지로 나뉘어 신고되는 한 단지를 하나로 합친다(config.json "merge").
     merges = [(m["sgg"], m.get("umd"), re.compile(m["pattern"]), m["name"]) for m in cfg.get("merge", [])]
@@ -428,14 +432,14 @@ def aggregate(trades: list[dict], rents: list[dict], end_ym: str, cfg: dict, reg
     for code in region_codes:
         rt = [t for t in trades if t["sgg"] == code]
         monthly = []
-        for ym in months_back(end_ym, cfg.get("trade_months", 24)):
+        for ym in all_months:
             ms = [t for t in rt if t["date"][:7] == ym]
             live = [ppp(t) for t in ms if not t["cancel"] and not t.get("direct")]
             monthly.append({"ym": ym, "n": sum(not t["cancel"] for t in ms), "cancel": sum(t["cancel"] for t in ms),
                             "ppp": median([round(v) for v in live])})
-        n12 = sum(m["n"] for m in monthly if m["ym"] in last12)
-        p12 = sum(m["n"] for m in monthly if m["ym"] in prev12)
-        c12 = sum(m["cancel"] for m in monthly if m["ym"] in last12)
+        n12 = sum(not t["cancel"] and t["date"][:7] in last12 for t in rt)
+        p12 = sum(not t["cancel"] and t["date"][:7] in prev12 for t in rt)
+        c12 = sum(t["cancel"] and t["date"][:7] in last12 for t in rt)
         nh, nr = newhigh.get(code, [0, 0])
         rec_ppp = [round(ppp(t)) for t in rt if not t["cancel"] and not t.get("direct") and t["date"][:7] in recent]
         old_ppp = [round(ppp(t)) for t in rt if not t["cancel"] and not t.get("direct") and t["date"][:7] in set(months_back(ym_add(end_ym, -12), med_n))]
@@ -470,7 +474,8 @@ def aggregate(trades: list[dict], rents: list[dict], end_ym: str, cfg: dict, reg
                 and (not b.get("umd") or c["umd"] == b["umd"])]
         if keys:
             bench[b["label"]] = keys[0]
-    return {"complexes": complexes, "regions": regions, "dongs": dongs, "benchmarks": bench, "months": all_months}
+    return {"complexes": complexes, "regions": regions, "dongs": dongs, "benchmarks": bench, "months": all_months,
+            "vol_window": [min(last12), vol_end]}
 
 
 # ── sample (가짜 숫자) ───────────────────────────────────
