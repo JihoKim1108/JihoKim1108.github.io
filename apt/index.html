@@ -25,7 +25,7 @@
 <script src="/apt/calc.js" defer></script>
 <script src="/apt/app.js?v=0dda1a4e" defer></script>
 <script src="/apt/vendor/leaflet/leaflet.js" defer></script>
-<script src="/apt/map.js?v=57737c7b" defer></script>
+<script src="/apt/map.js?v=09a0013f" defer></script>
 </head>
 <body>
 <a class="ru-skip" href="#main">본문 바로가기</a>
@@ -69,12 +69,11 @@
 
   <section class="ru-section apt-first" id="nation" aria-labelledby="nation-title">
     <h2 class="ru-h2" id="nation-title">수도권 급지 지도</h2>
-    <p class="ru-section-lead">서울·인천·경기 시군구를 지표별 색으로 칠했다. 급지를 고른 채 확대하면 동마다 급지가 칠해지고, 교통을 고르면 동 중심에서 가장 가까운 전철역까지의 직선거리로 칠하며 확대하면 역이 점으로 나온다. 더 확대하면 도로·지명 배경 지도가 함께 나온다. 구·동·단지 이름으로 검색해 바로 옮겨 갈 수도 있고, 지도 왼쪽 위 단추로 전체화면으로 볼 수 있다. 지역을 누르면 평당가와 거래량의 월별 추이가, 확대해서 단지 점을 누르면 그 단지의 실거래 추이와 최근 거래가 나온다.</p>
+    <p class="ru-section-lead">서울·인천·경기 시군구를 지표별 색으로 칠했다. 급지를 고른 채 확대하면 동마다 급지가 칠해지고, 더 확대하면 전철역 위치가 흰 점으로 나온다. 더 확대하면 도로·지명 배경 지도가 함께 나온다. 구·동·단지 이름으로 검색해 바로 옮겨 갈 수도 있고, 지도 왼쪽 위 단추로 전체화면으로 볼 수 있다. 지역을 누르면 평당가와 거래량의 월별 추이가, 확대해서 단지 점을 누르면 그 단지의 실거래 추이와 최근 거래가 나온다.</p>
     <div class="apt-m-stage" id="apt-map-stage">
     <div class="apt-m-controls">
       <div class="apt-tabs" role="radiogroup" aria-label="지도 색 기준">
         <label><input type="radio" name="mapMetric" value="grade" checked> 급지</label>
-        <label><input type="radio" name="mapMetric" value="transit"> 교통</label>
         <label><input type="radio" name="mapMetric" value="ppp"> 평당가</label>
         <label><input type="radio" name="mapMetric" value="pppy"> 평당가 1년 변화</label>
         <label><input type="radio" name="mapMetric" value="voly"> 거래량 1년 변화</label>
@@ -206,7 +205,7 @@
               <li>몇몇 초고가 단지가 아니라 그 동에서 실제로 거래된 집 전체의 가운데 값이다. 그래서 한남동·성수동처럼 초고가 단지와 오래된 단지가 섞인 동은 동네 평판보다 낮게 나올 수 있다. 단지 하나의 가격은 아래 단지 표에서 따로 본다.</li>
               <li>교통·학군·환경을 따로 점수로 더하지 않는다. 이런 입지는 이미 가격에 들어가 있고, 따로 점수를 매기면 사람마다 값이 달라진다.</li>
               <li>데이터: 국토교통부 아파트 매매 실거래(매주 토요일 갱신). 화면 위 '데이터' 표시가 마지막 갱신 시각이다.</li>
-              <li>교통: 국가철도공단 레일포털 '전체 도시철도역사정보'(2026-06-30 기준)의 수도권 역 좌표에, 그 뒤 연 GTX-A 운정중앙·킨텍스·동탄역을 위키백과 좌표로 더했다. 동 중심(가장 큰 조각의 무게중심)에서 가장 가까운 역까지 직선거리라 실제 걷는 거리보다 짧고, 버스·광역버스는 넣지 않았다.</li>
+              <li>전철역 위치: 국가철도공단 레일포털 '전체 도시철도역사정보'(2026-06-30 기준)의 수도권 역 좌표에, 그 뒤 연 GTX-A 운정중앙·킨텍스·동탄역을 위키백과 좌표로 더했다. 위치만 찍고 거리로 색을 칠하지는 않는다. 직선거리는 실제 걷는 거리와 달라서다.</li>
             </ul>
           </li>
           <li><b>양도세:</b> 개인 사정에 따라 크게 달라서 직접 넣은 값을 쓴다.</li>

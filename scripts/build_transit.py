@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""수도권 전철역 좌표로 행정동마다 가장 가까운 역까지의 거리를 계산해 apt/data/transit.json을 만든다.
+"""수도권 전철역 위치(이름·좌표·노선)를 apt/data/transit.json으로 만든다. 지도에 역 위치를 점으로 찍는 데만 쓴다.
 
 원본: 국가철도공단 철도산업정보센터(레일포털) '전체_도시철도역사정보' (공공데이터포털 전국도시철도역사정보표준데이터,
 이용허락범위 제한 없음). 수도권에 필요한 열만 apt/data/src/rail_stations.csv로 옮겨 커밋해 두고, 원본에 아직 없는
@@ -7,7 +7,7 @@
 
   python3 scripts/build_transit.py                       # CSV로 transit.json 다시 만들기
   python3 scripts/build_transit.py --xlsx-rows rows.json # 새 원본(엑셀을 행 목록 JSON으로 푼 것)으로 CSV부터 새로
-거리는 동의 대표점(가장 큰 조각의 무게중심)에서 역까지의 직선거리다. 걸어서 가는 길이와는 다르다.
+동에서 역까지 거리는 계산하지 않는다. 직선거리는 실제 걷는 거리와 달라 지표로 쓰지 않기로 했다(2026-12-12).
 """
 from __future__ import annotations
 
@@ -67,19 +67,6 @@ def hav(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
     return 2 * r * math.asin(math.sqrt(a))
 
 
-def ring_area_centroid(ring: list) -> tuple[float, float, float]:
-    a = cx = cy = 0.0
-    for (x1, y1), (x2, y2) in zip(ring, ring[1:] + ring[:1]):
-        f = x1 * y2 - x2 * y1
-        a += f
-        cx += (x1 + x2) * f
-        cy += (y1 + y2) * f
-    if abs(a) < 1e-15:
-        xs, ys = zip(*ring)
-        return 0.0, sum(xs) / len(xs), sum(ys) / len(ys)
-    return a / 2, cx / (3 * a), cy / (3 * a)
-
-
 def polys(geom: dict) -> list:
     return [geom["coordinates"]] if geom["type"] == "Polygon" else geom["coordinates"]
 
@@ -94,15 +81,6 @@ def in_ring(x: float, y: float, ring: list) -> bool:
 
 def in_geom(x: float, y: float, geom: dict) -> bool:
     return any(in_ring(x, y, p[0]) and not any(in_ring(x, y, h) for h in p[1:]) for p in polys(geom))
-
-
-def rep_point(geom: dict) -> tuple[float, float]:
-    """가장 큰 조각(바깥 고리 면적 기준)의 무게중심. 오목해서 중심이 밖이면 그 조각 안의 점으로 옮긴다."""
-    best = max(polys(geom), key=lambda p: abs(ring_area_centroid(p[0])[0]))
-    _, x, y = ring_area_centroid(best[0])
-    if not in_ring(x, y, best[0]):
-        x, y = min(best[0], key=lambda q: (q[0] - x) ** 2 + (q[1] - y) ** 2)
-    return x, y
 
 
 def csv_from_rows(rows_json: Path) -> int:
@@ -162,22 +140,13 @@ def build() -> dict:
     stations.sort(key=lambda s: (-s["lat"], s["lng"]))
 
     lines = sorted({ln for s in stations for ln in s["lines"]})
-    dong = json.loads((DATA / "geo" / "dong.json").read_text(encoding="utf-8"))["features"]
-    near = {}
-    for f in dong:
-        x, y = rep_point(f["geometry"])
-        d, k = min((hav(y, x, s["lat"], s["lng"]), k) for k, s in enumerate(stations))
-        near[f["properties"]["adm_cd2"]] = [int(round(d / 10) * 10), k]
-
     base = sorted({r["데이터기준일자"] for r in raw})
     return {
         "meta": {"source": "국가철도공단 레일포털 전체 도시철도역사정보", "base": base[-1] if base else None,
                  "supplement": [f"{n} ({line}): {src}" for n, line, _, _, src in SUPPLEMENT],
-                 "method": "행정동 대표점(가장 큰 조각의 무게중심)에서 가장 가까운 역까지의 직선거리(m)",
                  "excluded": sorted(EXCLUDE_LINES)},
         "lines": lines,
         "stations": [[s["name"], round(s["lat"], 5), round(s["lng"], 5), [lines.index(ln) for ln in s["lines"]]] for s in stations],
-        "dong": near,
     }
 
 
@@ -189,9 +158,7 @@ def main(argv: list[str]) -> int:
         print(f"{SRC_CSV.relative_to(ROOT)}: 수도권 역 {csv_from_rows(a.xlsx_rows)}행")
     out = build()
     OUT.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    ds = sorted(v[0] for v in out["dong"].values())
-    print(f"transit.json: 역 {len(out['stations'])}곳, 노선 {len(out['lines'])}개, 동 {len(ds)}곳, "
-          f"거리 중위 {ds[len(ds) // 2]}m, 1km 안 {sum(d <= 1000 for d in ds)}곳")
+    print(f"transit.json: 역 {len(out['stations'])}곳, 노선 {len(out['lines'])}개")
     return 0
 
 
