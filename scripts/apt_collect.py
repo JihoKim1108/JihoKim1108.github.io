@@ -276,14 +276,19 @@ def kapt_match(c: dict, lst: list[dict]) -> list[str]:
 
 KAPT_MAX_NEW = 3000      # 한 번 실행에 새로 부를 단지 기본 정보 수(일일 호출 한도와 실행 시간 안에 머문다)
 KAPT_MAX_SEC = 15 * 60   # 단지 기본 정보 조회에 쓰는 최대 시간
+KAPT_EMPTY_STOP = 20     # 빈 응답이 이만큼 이어지면 한도에 닿은 것으로 보고 멈춘다
+KAPT_PAUSE = 0.2         # 기본 정보 호출 사이 쉬는 시간(초)
 
 
 def attach_households(key: str, complexes: list[dict], warnings: list[str],
-                      max_new: int = KAPT_MAX_NEW, max_sec: float = KAPT_MAX_SEC) -> None:
+                      max_new: int = KAPT_MAX_NEW, max_sec: float = KAPT_MAX_SEC, pause: float = KAPT_PAUSE) -> None:
     """단지에 세대수(hh)를 붙인다. 단지코드별 세대수는 apt/data/kapt.json에 모아 두고 새 단지만 부른다.
-    거래가 많은 단지부터 부르고, 호출 수·시간 한도에 닿으면 멈춘다(나머지는 다음 실행에서 채운다)."""
+    거래가 많은 단지부터 부르고, 호출 수·시간 한도에 닿거나 빈 응답이 이어지면 멈춘다(나머지는 다음 실행에서 채운다).
+    빈 응답은 저장하지 않아 다음 실행에서 다시 부른다. 시군구별 단지 목록도 저장해 목록 API가 막혀도 다시 맞춘다."""
     cache = json.loads(KAPT.read_text(encoding="utf-8")) if KAPT.exists() else {}
-    info = cache.setdefault("info", {})
+    # 예전에 빈 응답을 그대로 저장한 항목은 지우고 다시 부른다.
+    info = {k: v for k, v in cache.get("info", {}).items() if v.get("hh") or v.get("dong") or v.get("used")}
+    cache["info"] = info
     sess = requests.Session()
     lists: dict[str, list[dict]] = {}
     try:
@@ -297,14 +302,15 @@ def attach_households(key: str, complexes: list[dict], warnings: list[str],
                 page += 1
             lists[sgg] = [{"code": r.get("kaptCode", ""), "n": norm(r.get("kaptName", "")).replace("아파트", ""),
                            "umd": (r.get("as3") or "").strip()} for r in rows if r.get("kaptCode")]
+        cache["lists"] = {sgg: [[x["code"], x["n"], x["umd"]] for x in v] for sgg, v in lists.items()}
     except Exception as e:  # noqa: BLE001
         status = getattr(getattr(e, "response", None), "status_code", None)
         if status in (401, 403):
             warnings.append("세대수: 공동주택 단지 목록 API 사용 승인이 아직 없어 세대수는 지난 값만 쓴다")
         else:
             warnings.append(f"세대수: 단지 목록을 받지 못해 지난 값만 쓴다 ({redact(e, key)})")
-        lists = {}
-    calls, failed, t0, capped = 0, 0, time.monotonic(), False
+        lists = {sgg: [{"code": x[0], "n": x[1], "umd": x[2]} for x in v] for sgg, v in cache.get("lists", {}).items()}
+    calls, failed, empty, t0, capped = 0, 0, 0, time.monotonic(), False
     order = sorted(complexes, key=lambda c: -sum(z.get("n24", 0) for z in c.get("sizes", [])))
     for c in order:
         codes = kapt_match(c, lists.get(c["sgg"], [])) if lists else cache.get("match", {}).get(c["id"], [])
@@ -312,17 +318,27 @@ def attach_households(key: str, complexes: list[dict], warnings: list[str],
             cache.setdefault("match", {})[c["id"]] = codes
         hh = 0
         for k in codes:
-            if k not in info and failed < 5 and not capped:
+            if k not in info and failed < 5 and empty < KAPT_EMPTY_STOP and not capped:
                 if calls >= max_new or time.monotonic() - t0 > max_sec:
                     capped = True
                     warnings.append(f"세대수: 이번 실행에서는 {calls}건까지만 새로 불렀다. 나머지 단지는 다음 실행에서 채운다")
                     continue
                 try:
+                    if calls and pause:
+                        time.sleep(pause)
                     it = kapt_get(sess, KAPT_INFO_URL, {"serviceKey": key, "kaptCode": k, "_type": "json"})
                     calls += 1
                     d = it[0] if it else {}
-                    info[k] = {"hh": to_int(d.get("kaptdaCnt")) or to_int(d.get("hoCnt")), "dong": to_int(d.get("kaptDongCnt")),
-                               "used": (d.get("kaptUsedate") or "")[:8]}
+                    row = {"hh": to_int(d.get("kaptdaCnt")) or to_int(d.get("hoCnt")), "dong": to_int(d.get("kaptDongCnt")),
+                           "used": (d.get("kaptUsedate") or "")[:8]}
+                    if row["hh"] or row["dong"] or row["used"]:
+                        info[k] = row
+                        empty = 0
+                    else:
+                        empty += 1
+                        if empty == KAPT_EMPTY_STOP:
+                            warnings.append(f"세대수: 단지 기본 정보가 {empty}번 이어서 빈 응답이라 멈췄다. "
+                                            "하루 호출 한도에 닿았을 수 있어 나머지는 다음 실행에서 채운다")
                 except Exception as e:  # noqa: BLE001
                     failed += 1
                     if failed == 5:
@@ -331,7 +347,8 @@ def attach_households(key: str, complexes: list[dict], warnings: list[str],
         if hh:
             c["hh"] = hh
     KAPT.write_text(json.dumps(cache, ensure_ascii=False, separators=(",", ":"), sort_keys=True), encoding="utf-8")
-    print(f"세대수: {sum(1 for c in complexes if c.get('hh'))}/{len(complexes)}개 단지, 새로 부른 기본 정보 {calls}건")
+    print(f"세대수: {sum(1 for c in complexes if c.get('hh'))}/{len(complexes)}개 단지, 새로 부른 기본 정보 {calls}건"
+          f"(빈 응답 {empty}건), 단지코드가 맞은 단지 {sum(1 for c in complexes if cache.get('match', {}).get(c['id']))}개")
 
 
 # ── aggregate ────────────────────────────────────────────
