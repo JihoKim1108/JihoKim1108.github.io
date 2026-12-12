@@ -43,7 +43,7 @@
 
   /* 급지는 소수점(1.0이 가장 높음, 5.0이 가장 낮음). 84㎡ 환산 실거래 중위가로 calc.js priceGrade가 정한다. */
   function gradeText(g) { return Number(g).toFixed(1) + "급지"; }
-  function gbucket(g) { if (!g) return null; return g < 2 ? 1 : g < 2.5 ? 2 : g < 3 ? 3 : g < 3.5 ? 4 : g < 4 ? 5 : 6; }
+  function gbucket(g) { if (!g) return null; return g < 2 ? 1 : g < 2.5 ? 2 : g < 3 ? 3 : g < 3.5 ? 4 : g < 4 ? 5 : g < 4.5 ? 6 : g < 5 ? 7 : 8; }
   /* 지역 이름은 구와 동을 붙여서: 서초구 반포동 */
   function gu(sgg, props) { var n = M.names[sgg] || (props ? props.sggnm : ""); return String(n || "").replace(/^.*(시|도)(?=\S+(구|시)$)/, "").split(" ").pop(); }
   function place(sgg, umd) { var g = gu(sgg); return (g ? g + " " : "") + (umd || ""); }
@@ -51,7 +51,7 @@
   /* ── 지표 ───────────────────────────────────────────── */
   var METRICS = {
     grade: { label: "급지 (숫자가 작을수록 높다)", legend: function () {
-        return [["1", "1점대 (30억 이상)"], ["2", "2.0~2.4"], ["3", "2.5~2.9"], ["4", "3.0~3.4"], ["5", "3.5~3.9"], ["6", "4.0 이상 (10억 미만)"]]
+        return [["1", "1점대 (30억 이상)"], ["2", "2.0~2.4"], ["3", "2.5~2.9"], ["4", "3.0~3.4"], ["5", "3.5~3.9"], ["6", "4.0~4.4"], ["7", "4.5~4.9"], ["8", "5.0 (5억 이하)"]]
           .map(function (x) { return { b: Number(x[0]), t: x[1] }; }); },
       bucket: function (r) { return gbucket(r.grade); }, text: function (r) { return r.grade ? "구 전체 " + gradeText(r.grade) : "거래 없음"; } },
     ppp: { label: "평당가", steps: [2500, 3500, 4500, 5500, 7000],

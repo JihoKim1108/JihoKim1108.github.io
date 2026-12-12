@@ -130,14 +130,16 @@ ul.apt-m-list { list-style: none; padding-left: 0; }
 .apt-m-bar { fill: var(--ru-chart-base); fill-opacity: .55; }
 .apt-m-sw-bar { background: var(--ru-chart-base); opacity: .55; height: 10px; }
 
-/* 지도 색: 1(진함)~6(옅음), x = 지표 없음. Leaflet 경로의 fill 속성보다 CSS가 우선한다. */
+/* 지도 색: 1(진함)~8(옅음, 급지만 7·8까지 쓴다), x = 지표 없음. Leaflet 경로의 fill 속성보다 CSS가 우선한다. */
 .leaflet-container { font-family: var(--ru-font); background: var(--ru-surface-2); z-index: 0; isolation: isolate; }
-.apt-m-b1 { --mf: color-mix(in srgb, var(--ru-chart-1) 92%, var(--ru-surface)); }
-.apt-m-b2 { --mf: color-mix(in srgb, var(--ru-chart-1) 72%, var(--ru-surface)); }
-.apt-m-b3 { --mf: color-mix(in srgb, var(--ru-chart-1) 54%, var(--ru-surface)); }
-.apt-m-b4 { --mf: color-mix(in srgb, var(--ru-chart-1) 38%, var(--ru-surface)); }
-.apt-m-b5 { --mf: color-mix(in srgb, var(--ru-chart-1) 24%, var(--ru-surface)); }
-.apt-m-b6 { --mf: color-mix(in srgb, var(--ru-chart-1) 12%, var(--ru-surface)); }
+.apt-m-b1 { --mf: color-mix(in srgb, var(--ru-chart-1) 95%, var(--ru-surface)); }
+.apt-m-b2 { --mf: color-mix(in srgb, var(--ru-chart-1) 84%, var(--ru-surface)); }
+.apt-m-b3 { --mf: color-mix(in srgb, var(--ru-chart-1) 73%, var(--ru-surface)); }
+.apt-m-b4 { --mf: color-mix(in srgb, var(--ru-chart-1) 62%, var(--ru-surface)); }
+.apt-m-b5 { --mf: color-mix(in srgb, var(--ru-chart-1) 51%, var(--ru-surface)); }
+.apt-m-b6 { --mf: color-mix(in srgb, var(--ru-chart-1) 40%, var(--ru-surface)); }
+.apt-m-b7 { --mf: color-mix(in srgb, var(--ru-chart-1) 29%, var(--ru-surface)); }
+.apt-m-b8 { --mf: color-mix(in srgb, var(--ru-chart-1) 18%, var(--ru-surface)); }
 .apt-m-bx { --mf: var(--ru-surface); }
 .apt-m-sw { background: var(--mf); }
 path.apt-m-sgg, path.apt-m-dong { fill: var(--mf); stroke: var(--ru-border); }
@@ -147,7 +149,7 @@ path.apt-m-on { stroke: var(--ru-text); stroke-width: 2.5; }
 #apt-map path.leaflet-interactive:focus { outline: none; }
 #apt-map path.leaflet-interactive:focus-visible { stroke: var(--ru-focus); stroke-width: 2.5; }
 /* 확대(배경 지도 표시) 중에는 색을 옅게 해 도로·지명이 비치게 */
-.apt-m-detail path.apt-m-sgg, .apt-m-detail path.apt-m-dong { fill-opacity: .5; }
+.apt-m-detail path.apt-m-sgg, .apt-m-detail path.apt-m-dong { fill-opacity: .62; }
 .apt-m-detail path.apt-m-bx { fill-opacity: 0; }
 .apt-m-tiles { filter: grayscale(1) contrast(.95) brightness(1.04); }
 [data-theme="dark"] .apt-m-tiles { filter: grayscale(1) invert(1) brightness(.9) contrast(.9); }
