@@ -1,4 +1,5 @@
 """apt_collect: XML 파싱과 집계(네트워크 없음). python3 -m pytest tests/test_apt_collect.py"""
+import json
 import sys
 import urllib.parse
 from pathlib import Path
@@ -171,3 +172,40 @@ def test_attach_households_403_gives_plain_warning(monkeypatch, tmp_path):
     warnings = []
     ac.attach_households("SECRET", [{"id": "a", "sgg": "11170", "sizes": []}], warnings)
     assert warnings == ["세대수: 공동주택 단지 목록 API 사용 승인이 아직 없어 세대수는 지난 값만 쓴다"]
+
+
+def test_attach_households_skips_empty_answers_and_keeps_lists(tmp_path, monkeypatch):
+    monkeypatch.setattr(ac, "KAPT", tmp_path / "kapt.json")
+    monkeypatch.setattr(ac, "KAPT_EMPTY_STOP", 2)
+    # 예전 실행이 빈 응답을 저장해 둔 항목은 다시 부른다
+    (tmp_path / "kapt.json").write_text('{"info":{"K0":{"hh":null,"dong":null,"used":""}}}', encoding="utf-8")
+    lst = [{"kaptCode": f"K{i}", "kaptName": f"단지{i}호", "as3": "아현동"} for i in range(4)]
+    seen = []
+
+    def fake_get(sess, url, params):
+        if url == ac.KAPT_LIST_URL:
+            return lst
+        seen.append(params["kaptCode"])
+        return [{"kaptdaCnt": "100"}] if params["kaptCode"] == "K3" else []
+
+    monkeypatch.setattr(ac, "kapt_get", fake_get)
+    cx = [{"id": str(i), "sgg": "11440", "name": f"단지{i}호", "umd": "아현동", "sizes": [{"n24": i}]} for i in range(4)]
+    warn = []
+    ac.attach_households("k", cx, warn, pause=0)
+    assert seen == ["K3", "K2", "K1"]     # 빈 응답 두 번 이어지면 멈춘다
+    assert [c.get("hh") for c in cx] == [None, None, None, 100]
+    saved = json.loads((tmp_path / "kapt.json").read_text(encoding="utf-8"))
+    assert list(saved["info"]) == ["K3"]   # 빈 응답은 저장하지 않는다
+    assert saved["lists"]["11440"][0] == ["K0", "단지0호", "아현동"]
+    assert any("빈 응답" in w for w in warn)
+
+    # 목록 API가 막혀도 저장한 목록으로 다시 맞춘다
+    def list_down(sess, url, params):
+        if url == ac.KAPT_LIST_URL:
+            raise RuntimeError("down")
+        return [{"kaptdaCnt": "50"}]
+
+    monkeypatch.setattr(ac, "kapt_get", list_down)
+    cx2 = [{"id": "x", "sgg": "11440", "name": "단지1호", "umd": "아현동", "sizes": []}]
+    ac.attach_households("k", cx2, [], pause=0)
+    assert cx2[0]["hh"] == 50
