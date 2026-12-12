@@ -31,8 +31,9 @@
   function pct(v, sign) { return v === null || v === undefined ? "–" : (sign && v > 0 ? "+" : "") + (v * 100).toFixed(1) + "%"; }
   function getGeo(name) { return fetch(GEO + name).then(function (r) { if (!r.ok) throw new Error(name + " " + r.status); return r.json(); }); }
 
-  /* 법정동(실거래 umd)과 행정동(경계) 이름을 같은 열쇠로: 이촌1동·이촌동 → 이촌, 금호4가동·금호동4가 → 금호 */
-  function dkey(n) { return String(n || "").replace(/\d+/g, "").replace(/제/g, "").replace(/(가동|동가|동|가)$/, "").replace(/동$/, "").replace(/(.)본$/, "$1"); }
+  /* 법정동(실거래 umd)과 행정동(경계) 이름을 같은 열쇠로: 이촌1동·이촌동 → 이촌, 금호4가동·금호동4가 → 금호.
+     읍·면의 리(봉담읍 수영리)는 경계가 읍·면 단위라 읍·면으로 묶는다(봉담읍). */
+  function dkey(n) { n = String(n || "").trim(); var em = n.match(/^(\S+[읍면])\s/); if (em) return em[1]; return n.replace(/\d+/g, "").replace(/제/g, "").replace(/(가동|동가|동|가)$/, "").replace(/동$/, "").replace(/(.)본$/, "$1"); }
   /* 행정동 이름이 법정동과 전혀 다른 곳: "구코드|행정동 열쇠" → 법정동 열쇠 */
   var DALIAS = { "11560|여의": "여의도", "11200|왕십리도선": "하왕십리", "11200|왕십리": "하왕십리", "11710|위례": "장지",
     "41131|위례": "창곡", "41450|위례": "학암", "41450|미사": "망월", "41117|광교": "이의", "11500|우장산": "화곡", "11500|발산": "내발산", "11680|세곡": "자곡" };
@@ -153,7 +154,7 @@
         var nm = f.properties.adm_nm.split(" ").pop();
         layer.bindTooltip(function () {
           var k = hkey(f.properties.sgg, nm), g = M.dongGrade[k];
-          return place(f.properties.sgg, nm) + " · " + (g ? gradeText(g) : "거래가 적어 미정");
+          return place(f.properties.sgg, nm) + " · " + (g ? gradeText(g) : "동 급지 없음");
         }, { sticky: true, className: "apt-m-tip" });
         layer.on("click", function () { selectRegion(f.properties.sgg); });
       }
