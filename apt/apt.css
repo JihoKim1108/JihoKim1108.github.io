@@ -127,7 +127,6 @@ ul.apt-m-list { list-style: none; padding-left: 0; }
 .apt-m-chip { border: 1px solid var(--ru-border); border-radius: 999px; padding: 0 var(--ru-s3); min-height: 32px; background: var(--ru-surface); color: var(--ru-text); font: 400 var(--ru-fs-14)/1 var(--ru-font); cursor: pointer; }
 .apt-m-chip-on { border-color: transparent; background: var(--ru-accent-soft); color: var(--ru-accent); font-weight: 700; }
 .apt-m-table { font-size: var(--ru-fs-12); }
-.apt-m-actions { margin-top: var(--ru-s3); }
 .apt-m-bar { fill: var(--ru-chart-base); fill-opacity: .55; }
 .apt-m-sw-bar { background: var(--ru-chart-base); opacity: .55; height: 10px; }
 
@@ -158,6 +157,8 @@ path.apt-m-on { stroke: var(--ru-text); stroke-width: 2.5; }
 path.apt-m-sido { stroke: var(--ru-text-2); fill: none; pointer-events: none; }
 path.apt-m-cx { fill: var(--mf); stroke: var(--ru-text); }
 path.apt-m-stn { fill: var(--ru-surface); stroke: var(--ru-text); }
+path.apt-m-fav { fill: transparent; stroke: #e0a800; cursor: pointer; }
+path.apt-m-fav:hover { stroke-width: 4; }
 path.apt-m-stn:hover { fill: var(--ru-text); }
 path.apt-m-bench { stroke: var(--ru-chart-2); }
 .leaflet-tooltip.apt-m-tip { background: var(--ru-surface); color: var(--ru-text); border: 1px solid var(--ru-border); box-shadow: none; font-size: var(--ru-fs-12); }
@@ -185,3 +186,13 @@ path.apt-m-bench { stroke: var(--ru-chart-2); }
   .apt-m-stage.apt-m-full .apt-m-wrap { grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr) minmax(320px, 30%); }
 }
 html.apt-m-noscroll, html.apt-m-noscroll body { overflow: hidden; }
+
+/* 관심 단지 */
+.apt-m-favbtn[aria-pressed="true"] { border-color: #e0a800; }
+.apt-m-actions { margin-top: var(--ru-s3); display: flex; flex-wrap: wrap; gap: var(--ru-s2); }
+.apt-fav-add { display: flex; gap: var(--ru-s2); align-items: center; max-width: 520px; }
+.apt-fav-add input { flex: 1; min-width: 0; }
+.apt-fav-msg { min-height: 1.4em; margin: var(--ru-s1) 0 var(--ru-s3); }
+.apt-fav-table select { max-width: 7.5em; min-height: 34px; padding: 0 8px; border: 1px solid var(--ru-border); border-radius: 8px; background: var(--ru-surface); color: var(--ru-text); font: inherit; }
+.apt-fav-act { white-space: nowrap; }
+.apt-fav-act .ru-btn + .ru-btn { margin-left: 4px; }

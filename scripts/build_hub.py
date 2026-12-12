@@ -38,7 +38,7 @@ def build() -> str:
     return compose("index.template.html", "CUR_HOME", SOURCES, DISCLAIMER, GENERATED)
 
 
-def bust(html: str, names=("apt.css", "app.js", "map.js")) -> str:
+def bust(html: str, names=("apt.css", "app.js", "fav.js", "map.js")) -> str:
     """Pin /apt/ asset URLs to a content hash so a deploy reaches browsers that cached the old files."""
     for n in names:
         h = hashlib.sha256((ROOT / "apt" / n).read_bytes()).hexdigest()[:8]
