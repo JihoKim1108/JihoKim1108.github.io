@@ -59,22 +59,12 @@
     pppy: { label: "평당가 1년 변화", steps: [-0.05, 0, 0.03, 0.06, 0.1],
       text: function (r) { return pct(r.ppp_yoy, true); } },
     voly: { label: "거래량 1년 변화", steps: [-0.2, 0, 0.15, 0.3, 0.5],
-      text: function (r) { return pct(r.yoy, true); } },
-    // 교통: 행정동 대표점에서 가장 가까운 전철역까지 직선거리(apt/data/transit.json). 구는 동 거리의 중위값.
-    transit: { label: "가장 가까운 전철역까지 거리 (동 중심에서 직선)", legend: function () {
-        return TBANDS.map(function (t) { return { b: t[1], t: t[2] }; }); },
-      bucket: function (r) { var d = M.sggTransit && M.sggTransit[r.code]; return d ? d.b : null; },
-      text: function (r) { var d = M.sggTransit && M.sggTransit[r.code]; return d ? "동 중위 " + meters(d.med) + " · 1km 안 동 " + d.near + "/" + d.n + "곳" : "역 자료 없음"; } }
+      text: function (r) { return pct(r.yoy, true); } }
   };
-  // 거리 구간: [상한 m, 색 단계, 범례]
-  var TBANDS = [[500, 1, "500m 안"], [1000, 3, "500m~1km"], [2000, 5, "1~2km"], [4000, 7, "2~4km"], [Infinity, 8, "4km 넘음"]];
-  function tbucket(d) { for (var i = 0; i < TBANDS.length; i++) if (d < TBANDS[i][0]) return TBANDS[i][1]; return 8; }
-  function meters(d) { return d >= 1000 ? (d / 1000).toFixed(1) + "km" : d + "m"; }
   function stationText(i) {
     var st = M.transit.stations[i];
     return st[0] + "역 (" + st[3].map(function (k) { return M.transit.lines[k]; }).join("·") + ")";
   }
-  function dongTransit(f) { return M.transit && M.transit.dong[f.properties.adm_cd2]; }
   function bucketOf(metric, r) {
     if (!r) return null;
     var m = METRICS[metric];
@@ -123,9 +113,7 @@
     return "apt-m-sgg apt-m-b" + (b || "x") + (M.sel && M.sel.type === "region" && M.sel.id === code ? " apt-m-on" : "");
   }
   function dongClass(f) {
-    var b;
-    if (M.metric === "transit") { var t = dongTransit(f); b = t ? tbucket(t[0]) : null; }
-    else { var g = M.dongGrade[hkey(f.properties.sgg, f.properties.adm_nm.split(" ").pop())]; b = g ? gbucket(g) : null; }
+    var g = M.dongGrade[hkey(f.properties.sgg, f.properties.adm_nm.split(" ").pop())], b = g ? gbucket(g) : null;
     return "apt-m-dong apt-m-b" + (b || "x");
   }
   function restyle() {
@@ -242,10 +230,6 @@
         var nm = f.properties.adm_nm.split(" ").pop();
         layer.on("add", function () { var e = layer.getElement(); if (e) e.setAttribute("class", dongClass(f) + " leaflet-interactive"); });
         layer.bindTooltip(function () {
-          if (M.metric === "transit") {
-            var t = dongTransit(f);
-            return place(f.properties.sgg, nm) + " · " + (t ? stationText(t[1]) + "까지 " + meters(t[0]) : "역 자료 없음");
-          }
           var k = hkey(f.properties.sgg, nm), g = M.dongGrade[k];
           return place(f.properties.sgg, nm) + " · " + (g ? gradeText(g) : "동 급지 없음");
         }, { sticky: true, className: "apt-m-tip" });
@@ -260,18 +244,6 @@
     });
     M.sggCenter = {};
     M.sgg.eachLayer(function (l) { M.sggCenter[l.feature.properties.sgg] = mainCenter(l); });
-    // 구별 교통: 동 거리의 중위값과 1km 안 동 수
-    M.sggTransit = {};
-    if (M.transit) {
-      var per = {};
-      M.geo.dong.features.forEach(function (f) { var t = dongTransit(f); if (t) (per[f.properties.sgg] = per[f.properties.sgg] || []).push(t[0]); });
-      Object.keys(per).forEach(function (code) {
-        var ds = per[code].sort(function (a, b) { return a - b; }), n = ds.length;
-        var med = n % 2 ? ds[(n - 1) / 2] : Math.round((ds[n / 2 - 1] + ds[n / 2]) / 2);
-        M.sggTransit[code] = { med: med, n: n, near: ds.filter(function (d) { return d <= 1000; }).length, b: tbucket(med) };
-      });
-    }
-
     M.cx = L.layerGroup();
     M.markers = {};
     M.S.market.complexes.forEach(function (c, i) {
@@ -303,7 +275,7 @@
         .addTo(M.labels);
     });
 
-    // 전철역 점: 교통 지표에서 확대했을 때만.
+    // 전철역 위치: 어느 지표든 확대하면 점으로 보인다(거리 계산은 하지 않는다).
     M.stations = L.layerGroup();
     if (M.transit) M.transit.stations.forEach(function (st, i) {
       L.circleMarker([st[1], st[2]], { radius: st[3].length > 1 ? 5 : 4, weight: 1.5, className: "apt-m-stn", fillOpacity: 1 })
@@ -311,12 +283,13 @@
     });
 
     function zoomLayers() {
-      var z = M.map.getZoom(), detail = z >= 11, tr = M.metric === "transit";
-      // 동 단위 색은 급지·교통 지표를 볼 때만 겹친다(다른 지표는 구 단위로만 모은다).
-      toggle(M.dong, (M.metric === "grade" || tr) && z >= 10.5);
-      // 교통을 볼 때는 급지 색 단지 점 대신 역 점을 보인다.
-      toggle(M.cx, !tr && z >= 10);
-      toggle(M.stations, tr && z >= 11.5);
+      var z = M.map.getZoom(), detail = z >= 11;
+      // 동 단위 색은 급지 지표를 볼 때만 겹친다(다른 지표는 구 단위로만 모은다).
+      toggle(M.dong, M.metric === "grade" && z >= 10.5);
+      toggle(M.stations, z >= 11.5);
+      toggle(M.cx, z >= 10);
+      // 단지 점이 역 점을 가리지 않게, 역 점을 맨 위로 올린다.
+      if (M.map.hasLayer(M.stations)) M.stations.eachLayer(function (l) { if (l.bringToFront) l.bringToFront(); });
       toggle(M.labels, z >= 9.5 && !detail);
       // 확대하면 배경 지도를 깔고 색을 옅게 해 도로·지명이 비치게 한다.
       toggle(M.tiles, detail);
@@ -444,8 +417,7 @@
     p.appendChild(h("div", { class: "apt-m-stats" }, [
       stat("6개월 중위 평당가", won(r.ppp6), "1년 전 대비 " + pct(r.ppp_yoy, true)),
       stat("12개월 거래", (r.n12 || 0).toLocaleString("ko-KR") + "건", "전년 대비 " + pct(r.yoy, true)),
-      stat("해제 거래 비율", pct(r.cancel_ratio), r.newhigh_ratio !== null && r.newhigh_ratio !== undefined ? "신고가 비율 " + pct(r.newhigh_ratio) : null),
-      M.sggTransit && M.sggTransit[code] ? stat("전철역까지 (동 중위)", meters(M.sggTransit[code].med), "1km 안 동 " + M.sggTransit[code].near + "/" + M.sggTransit[code].n + "곳") : null]));
+      stat("해제 거래 비율", pct(r.cancel_ratio), r.newhigh_ratio !== null && r.newhigh_ratio !== undefined ? "신고가 비율 " + pct(r.newhigh_ratio) : null)]));
     var months = r.monthly.map(function (m) { return m.ym; });
     p.appendChild(comboChart(months, r.monthly.map(function (m) { return m.n; }), r.monthly.map(function (m) { return m.ppp; }), "거래량", "평당가 중위"));
     var cxs = M.S.market.complexes.filter(function (c) { return c.sgg === code; });
@@ -531,7 +503,7 @@
       var pr = l.feature.properties, nm = pr.adm_nm.split(" ").pop(), sgg = pr.sgg;
       idx.push({ kind: "동", label: place(sgg, nm), sub: "", key: nrm(nm) + "|" + nrm(place(sgg, nm)),
         go: function () {
-          if (M.metric !== "grade" && M.metric !== "transit") { var r = document.querySelector('input[name="mapMetric"][value="grade"]'); if (r) { r.checked = true; M.metric = "grade"; restyle(); } }
+          if (M.metric !== "grade") { var r = document.querySelector('input[name="mapMetric"][value="grade"]'); if (r) { r.checked = true; M.metric = "grade"; restyle(); } }
           M.map.fitBounds(l.getBounds(), { padding: [24, 24], maxZoom: 14 });
           selectRegion(sgg);
         } });
