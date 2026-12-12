@@ -278,7 +278,7 @@ KAPT_MAX_NEW = 3000      # 한 번 실행에 새로 부를 단지 기본 정보 
 KAPT_MAX_SEC = 15 * 60   # 단지 기본 정보 조회에 쓰는 최대 시간
 KAPT_EMPTY_STOP = 20     # 빈 응답이 이만큼 이어지면 한도에 닿은 것으로 보고 멈춘다
 KAPT_PAUSE = 0.2         # 기본 정보 호출 사이 쉬는 시간(초)
-KAPT_BACKOFF = 60        # 빈 응답이 오면 이만큼 쉬고 한 번 더 부른다(짧은 시간에 많이 부르면 빈 응답이 온다)
+KAPT_BACKOFF = 120       # 빈 응답이 오면 연결을 새로 열고 이만큼 쉰 뒤 한 번 더 부른다
 
 
 def attach_households(key: str, complexes: list[dict], warnings: list[str],
@@ -313,9 +313,10 @@ def attach_households(key: str, complexes: list[dict], warnings: list[str],
             warnings.append(f"세대수: 단지 목록을 받지 못해 지난 값만 쓴다 ({redact(e, key)})")
         lists = {sgg: [{"code": x[0], "n": x[1], "umd": x[2]} for x in v] for sgg, v in cache.get("lists", {}).items()}
     calls, failed, empty, t0, capped, waited = 0, 0, 0, time.monotonic(), False, False
+    conn = [sess]
 
     def basis(k: str) -> dict:
-        it = kapt_get(sess, KAPT_INFO_URL, {"serviceKey": key, "kaptCode": k, "_type": "json"})
+        it = kapt_get(conn[0], KAPT_INFO_URL, {"serviceKey": key, "kaptCode": k, "_type": "json"})
         d = it[0] if it else {}
         return {"hh": to_int(d.get("kaptdaCnt")) or to_int(d.get("hoCnt")), "dong": to_int(d.get("kaptDongCnt")),
                 "used": (d.get("kaptUsedate") or "")[:8]}
@@ -338,12 +339,18 @@ def attach_households(key: str, complexes: list[dict], warnings: list[str],
                     calls += 1
                     ok = bool(row["hh"] or row["dong"] or row["used"])
                     if not ok and not waited and backoff:
-                        # 성공 뒤 처음 빈 응답이면 잠깐 쉬고 다시 불러 본다. 그래서 오면 호출 간격을 늘린다.
+                        # 성공 뒤 처음 빈 응답이면 연결을 새로 열어 바로 한 번, 그래도 비면 쉬었다가 한 번 더 부른다.
+                        # 그래서 오면 호출 간격을 늘린다. (한 연결에서 36건쯤 부르면 빈 응답만 오는 것을 봤다)
                         waited = True
-                        time.sleep(backoff)
-                        row = basis(k)
-                        calls += 1
-                        ok = bool(row["hh"] or row["dong"] or row["used"])
+                        for wait in (0, backoff):
+                            conn[0] = requests.Session()
+                            if wait:
+                                time.sleep(wait)
+                            row = basis(k)
+                            calls += 1
+                            ok = bool(row["hh"] or row["dong"] or row["used"])
+                            if ok:
+                                break
                         if ok:
                             pause = max(pause, 1.0)
                     if ok:

@@ -214,7 +214,7 @@ def test_attach_households_skips_empty_answers_and_keeps_lists(tmp_path, monkeyp
 def test_attach_households_backs_off_once_then_slows(tmp_path, monkeypatch):
     monkeypatch.setattr(ac, "KAPT", tmp_path / "kapt.json")
     lst = [{"kaptCode": f"K{i}", "kaptName": f"단지{i}호", "as3": "아현동"} for i in range(3)]
-    answers = {"K2": [[{"kaptdaCnt": "100"}]], "K1": [[], [{"kaptdaCnt": "70"}]], "K0": [[{"kaptdaCnt": "40"}]]}
+    answers = {"K2": [[{"kaptdaCnt": "100"}]], "K1": [[], [], [{"kaptdaCnt": "70"}]], "K0": [[{"kaptdaCnt": "40"}]]}
     slept = []
 
     def fake_get(sess, url, params):
@@ -227,4 +227,4 @@ def test_attach_households_backs_off_once_then_slows(tmp_path, monkeypatch):
     cx = [{"id": str(i), "sgg": "11440", "name": f"단지{i}호", "umd": "아현동", "sizes": [{"n24": i}]} for i in range(3)]
     ac.attach_households("k", cx, [], pause=0, backoff=5)
     assert [c.get("hh") for c in cx] == [40, 70, 100]
-    assert slept == [5, 1.0]             # 한 번 쉬고 다시 불러 받은 뒤로는 1초 간격
+    assert slept == [5, 1.0]             # 새 연결로 바로 한 번, 쉬고 한 번 더 불러 받은 뒤로는 1초 간격
