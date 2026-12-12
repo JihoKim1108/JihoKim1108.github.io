@@ -605,6 +605,30 @@ def load_existing() -> dict | None:
         return None
 
 
+def compact_warnings(ws: list[str]) -> list[str]:
+    """시군구별 수집 실패 경고를 한 줄로 묶는다. 호출 한도(429)는 따로 알기 쉽게 적는다."""
+    fail = re.compile(r"^(\d{5}) 수집 실패, 지난 데이터 유지: (.*)$", re.S)
+    limited, other, rest = [], [], []
+    for w in ws:
+        m = fail.match(w)
+        if not m:
+            rest.append(w)
+        elif "429" in m.group(2) or "Too Many Requests" in m.group(2):
+            limited.append(m.group(1))
+        else:
+            other.append((m.group(1), m.group(2)))
+    out = []
+    if limited:
+        out.append(f"국토부 실거래 API 하루 호출 한도에 걸려 시군구 {len(limited)}곳은 지난 수집 값을 그대로 썼다. "
+                   "다음 날 수집에서 다시 받는다")
+    if len(other) == 1:
+        out.append(f"{other[0][0]} 수집 실패, 지난 데이터 유지: {other[0][1][:160]}")
+    elif other:
+        out.append(f"시군구 {len(other)}곳 수집 실패, 지난 데이터 유지 ({', '.join(c for c, _ in other[:8])}"
+                   f"{' 등' if len(other) > 8 else ''}). 첫 오류: {other[0][1][:160]}")
+    return out + rest
+
+
 def households_only() -> int:
     """세대수만 더 채운다. 실거래 API 호출 없이 단지 기본 정보 API만 부른다."""
     key = service_key()
@@ -615,7 +639,8 @@ def households_only() -> int:
     warnings: list[str] = []
     attach_households(key, prev["complexes"], warnings)
     meta = prev.setdefault("meta", {})
-    meta["warnings"] = [w for w in meta.get("warnings", []) if not w.startswith("세대수:")] + [redact(w, key) for w in warnings]
+    meta["warnings"] = compact_warnings([w for w in meta.get("warnings", []) if not w.startswith("세대수:")]
+                                        + [redact(w, key) for w in warnings])
     OUT.write_text(json.dumps(prev, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     return 0
 
@@ -703,7 +728,7 @@ def main(argv: list[str]) -> int:
     market = {
         "meta": {"generated_at": now.isoformat(timespec="minutes"), "sample": a.sample, "end_ym": end_ym,
                  "trade_from": trade_months[0], "rent_from": rent_months[0], "median_months": cfg.get("median_months", 6),
-                 "stale_regions": stale, "warnings": [redact(w, None if a.sample else key) for w in warnings],
+                 "stale_regions": stale, "warnings": compact_warnings([redact(w, None if a.sample else key) for w in warnings]),
                  "source": "예시 데이터(실제 시세 아님)" if a.sample else "국토교통부 아파트 매매·전월세 실거래 API"},
         **agg,
     }
