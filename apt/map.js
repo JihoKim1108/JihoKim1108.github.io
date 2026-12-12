@@ -116,6 +116,73 @@
     renderLegend();
   }
 
+  // 섬이 딸린 동·구는 전체 범위 가운데가 바다에 찍힌다. 가장 큰 조각의 가운데를 쓴다.
+  function mainCenter(l) {
+    var best = null, ba = -1;
+    (function walk(a) {
+      if (!a.length) return;
+      if (a[0] && typeof a[0].lat === "number") {
+        var b = window.L.latLngBounds(a), ar = (b.getNorth() - b.getSouth()) * (b.getEast() - b.getWest());
+        if (ar > ba) { ba = ar; best = b; }
+        return;
+      }
+      a.forEach(walk);
+    })(l.getLatLngs());
+    return (best || l.getBounds()).getCenter();
+  }
+
+  // 전체화면: 검색·지역 고르기·패널까지 한 덩어리(.apt-m-stage)로 화면을 채운다.
+  // 브라우저 전체화면을 쓰고, 안 되는 곳(아이폰 사파리 등)은 화면 고정으로 대신한다.
+  function bindFullscreen() {
+    var L = window.L, stage = $("apt-map-stage");
+    if (!L || !stage || !M.map) return;
+    var native = !!(stage.requestFullscreen || stage.webkitRequestFullscreen);
+    var btn;
+    function fsEl() { return document.fullscreenElement || document.webkitFullscreenElement; }
+    function isOn() { return stage.classList.contains("apt-m-full"); }
+    function apply(on) {
+      stage.classList.toggle("apt-m-full", on);
+      document.documentElement.classList.toggle("apt-m-noscroll", on && !fsEl());
+      if (btn) {
+        btn.setAttribute("aria-pressed", on ? "true" : "false");
+        btn.setAttribute("aria-label", on ? "전체화면 끝내기" : "전체화면으로 보기");
+        btn.title = on ? "전체화면 끝내기 (Esc)" : "전체화면으로 보기";
+        btn.innerHTML = on ? "&#x2715;" : "&#x26F6;";
+      }
+      if (on) M.map.scrollWheelZoom.enable();
+      setTimeout(function () { M.map.invalidateSize(); }, 60);
+    }
+    function enter() {
+      apply(true);
+      if (native) {
+        var req = stage.requestFullscreen || stage.webkitRequestFullscreen;
+        try { var r = req.call(stage); if (r && r.catch) r.catch(function () {}); } catch (e) { /* 화면 고정으로 남는다 */ }
+      }
+    }
+    function exit() {
+      if (fsEl()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); }
+      apply(false);
+    }
+    var Ctl = L.Control.extend({
+      options: { position: "topleft" },
+      onAdd: function () {
+        var box = L.DomUtil.create("div", "leaflet-bar apt-m-fsbar");
+        btn = L.DomUtil.create("a", "apt-m-fs", box);
+        btn.href = "#";
+        btn.setAttribute("role", "button");
+        L.DomEvent.disableClickPropagation(box);
+        L.DomEvent.on(btn, "click", function (e) { L.DomEvent.preventDefault(e); if (isOn()) exit(); else enter(); });
+        return box;
+      }
+    });
+    M.map.addControl(new Ctl());
+    apply(false);
+    function sync() { if (!fsEl() && isOn() && native && !document.documentElement.classList.contains("apt-m-noscroll")) apply(false); else if (isOn()) apply(true); }
+    document.addEventListener("fullscreenchange", sync);
+    document.addEventListener("webkitfullscreenchange", sync);
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && isOn() && !fsEl()) apply(false); });
+  }
+
   function build() {
     var L = window.L, el = $("apt-map");
     if (!L || !el) { if (el) el.textContent = "지도 라이브러리를 불러오지 못했다."; return; }
@@ -163,10 +230,10 @@
     M.dongCenter = {};
     M.dong.eachLayer(function (l) {
       var p = l.feature.properties, k = hkey(p.sgg, p.adm_nm.split(" ").pop());
-      (M.dongCenter[k] = M.dongCenter[k] || []).push(l.getBounds().getCenter());
+      (M.dongCenter[k] = M.dongCenter[k] || []).push(mainCenter(l));
     });
     M.sggCenter = {};
-    M.sgg.eachLayer(function (l) { M.sggCenter[l.feature.properties.sgg] = l.getBounds().getCenter(); });
+    M.sgg.eachLayer(function (l) { M.sggCenter[l.feature.properties.sgg] = mainCenter(l); });
 
     M.cx = L.layerGroup();
     M.markers = {};
@@ -476,7 +543,7 @@
     if (M.S || !$("apt-map")) return;
     prepare(S);
     Promise.all([getGeo("sgg.json"), getGeo("sido.json"), getGeo("dong.json")])
-      .then(function (g) { M.geo = { sgg: g[0], sido: g[1], dong: g[2] }; build(); bindControls(); bindSearch(); })
+      .then(function (g) { M.geo = { sgg: g[0], sido: g[1], dong: g[2] }; build(); bindControls(); bindSearch(); bindFullscreen(); })
       .catch(function (e) { if (window.console) console.error(e); $("apt-map").textContent = "지도를 그리지 못했다: " + (e.message || e); });
   }
   if (window.AptData) start(window.AptData);

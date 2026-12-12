@@ -21,11 +21,11 @@
 <link rel="stylesheet" href="/assets/research-ui/v2/charts.css">
 <script src="/assets/research-ui/v2/ui.js"></script>
 <link rel="stylesheet" href="/apt/vendor/leaflet/leaflet.css">
-<link rel="stylesheet" href="/apt/apt.css?v=f0747ec3">
+<link rel="stylesheet" href="/apt/apt.css?v=684b1863">
 <script src="/apt/calc.js" defer></script>
 <script src="/apt/app.js?v=c72d597a" defer></script>
 <script src="/apt/vendor/leaflet/leaflet.js" defer></script>
-<script src="/apt/map.js?v=e05ebce4" defer></script>
+<script src="/apt/map.js?v=6abc00a1" defer></script>
 </head>
 <body>
 <a class="ru-skip" href="#main">본문 바로가기</a>
@@ -69,7 +69,8 @@
 
   <section class="ru-section apt-first" id="nation" aria-labelledby="nation-title">
     <h2 class="ru-h2" id="nation-title">수도권 급지 지도</h2>
-    <p class="ru-section-lead">서울·인천·경기 시군구를 지표별 색으로 칠했다. 급지를 고른 채 확대하면 동마다 급지가 칠해지고, 더 확대하면 도로·지명 배경 지도가 함께 나온다. 구·동·단지 이름으로 검색해 바로 옮겨 갈 수도 있다. 지역을 누르면 평당가와 거래량의 월별 추이가, 확대해서 단지 점을 누르면 그 단지의 실거래 추이와 최근 거래가 나온다.</p>
+    <p class="ru-section-lead">서울·인천·경기 시군구를 지표별 색으로 칠했다. 급지를 고른 채 확대하면 동마다 급지가 칠해지고, 더 확대하면 도로·지명 배경 지도가 함께 나온다. 구·동·단지 이름으로 검색해 바로 옮겨 갈 수도 있고, 지도 왼쪽 위 단추로 전체화면으로 볼 수 있다. 지역을 누르면 평당가와 거래량의 월별 추이가, 확대해서 단지 점을 누르면 그 단지의 실거래 추이와 최근 거래가 나온다.</p>
+    <div class="apt-m-stage" id="apt-map-stage">
     <div class="apt-m-controls">
       <div class="apt-tabs" role="radiogroup" aria-label="지도 색 기준">
         <label><input type="radio" name="mapMetric" value="grade" checked> 급지</label>
@@ -91,6 +92,7 @@
     <div class="apt-m-wrap">
       <div class="apt-m-mapbox"><div id="apt-map" role="region" aria-label="수도권 급지 지도"></div><div class="apt-m-legend" id="apt-map-legend"></div></div>
       <aside class="apt-m-panel" id="apt-map-panel" aria-live="polite"></aside>
+    </div>
     </div>
   </section>
 
