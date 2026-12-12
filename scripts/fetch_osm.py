@@ -35,7 +35,11 @@ SIDO = {"11": "KR-11", "28": "KR-28", "41": "KR-41"}  # 서울, 인천, 경기
 UNIT_ONLY = re.compile(r"^\s*(제?\s*[A-Za-z가-힣]?\s*\d+[A-Za-z]?\s*(동|호|층|블록|BL)?)\s*$")
 
 
-def overpass(query: str, tries: int = 3) -> dict:
+class OverpassError(RuntimeError):
+    pass
+
+
+def overpass(query: str, tries: int = 5) -> dict:
     last = None
     for attempt in range(tries):
         for url in ENDPOINTS:
@@ -47,9 +51,9 @@ def overpass(query: str, tries: int = 3) -> dict:
             except (requests.RequestException, ValueError) as e:
                 last = f"{url} {type(e).__name__}"
             print("  재시도:", last, file=sys.stderr)
-            time.sleep(20)
-        time.sleep(60 * (attempt + 1))
-    raise SystemExit(f"Overpass 실패: {last}")
+            time.sleep(30)
+        time.sleep(90 * (attempt + 1))
+    raise OverpassError(f"Overpass 실패: {last}")
 
 
 def r5(x: float) -> float:
@@ -59,7 +63,10 @@ def r5(x: float) -> float:
 def fetch_rail() -> dict:
     s, w, n, e = BBOX
     q = f"""[out:json][timeout:900][maxsize:1073741824];
-relation["type"="route"]["route"~"^(subway|light_rail|monorail|train|tram)$"]({s},{w},{n},{e});
+(
+  relation["type"="route"]["route"~"^(subway|light_rail|monorail)$"]({s},{w},{n},{e});
+  relation["type"="route"]["route"="train"]["name"~"호선|경의|중앙|경춘|경강|서해|공항|분당|수인|GTX|광역급행"]({s},{w},{n},{e});
+);
 out geom({s},{w},{n},{e});"""
     data = overpass(q)
     ways: dict[str, list] = {}
@@ -141,14 +148,26 @@ def main() -> None:
     ap.add_argument("--only", choices=["rail", "apts"])
     a = ap.parse_args()
     SRC.mkdir(parents=True, exist_ok=True)
+    ok = fail = 0
+    # 한쪽이 실패해도 다른 쪽은 저장한다(Overpass 서버가 자주 바쁘다).
     if a.only in (None, "rail"):
-        rail = fetch_rail()
-        (SRC / "osm_rail.json").write_text(json.dumps(rail, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-        print(f"rail: 노선 {len(rail['routes'])}개, 선로 {len(rail['ways'])}개", file=sys.stderr)
+        try:
+            rail = fetch_rail()
+            (SRC / "osm_rail.json").write_text(json.dumps(rail, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+            print(f"rail: 노선 {len(rail['routes'])}개, 선로 {len(rail['ways'])}개", file=sys.stderr)
+            ok += 1
+        except OverpassError as e:
+            print("rail 실패:", e, file=sys.stderr); fail += 1
     if a.only in (None, "apts"):
-        apts = fetch_apts()
-        (SRC / "osm_apts.json").write_text(json.dumps(apts, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-        print(f"apts: {len(apts['items'])}개", file=sys.stderr)
+        try:
+            apts = fetch_apts()
+            (SRC / "osm_apts.json").write_text(json.dumps(apts, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+            print(f"apts: {len(apts['items'])}개", file=sys.stderr)
+            ok += 1
+        except OverpassError as e:
+            print("apts 실패:", e, file=sys.stderr); fail += 1
+    if not ok and fail:
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":
