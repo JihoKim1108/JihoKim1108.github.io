@@ -266,3 +266,17 @@ def test_short_reason_keeps_public_warnings_short():
     err.response = type("R", (), {"status_code": 429})()
     assert ac.short_reason(err) == "하루 호출 한도 초과"
     assert "serviceKey" not in ac.short_reason(to)
+
+
+def test_kapt_match_loose_strips_place_words_and_keeps_phase():
+    lst = [{"code": "A1", "n": "수지현대", "umd": "풍덕천동"}, {"code": "A2", "n": "응봉대림1차", "umd": "응봉동"},
+           {"code": "A3", "n": "응봉대림2차", "umd": "응봉동"}, {"code": "A4", "n": "고덕센트럴아이파크", "umd": "상일동"},
+           {"code": "A5", "n": "금호벽산", "umd": "금호동1가"}, {"code": "A6", "n": "금호벽산(임대)", "umd": "금호동1가"}]
+    def c(umd, name):
+        return {"sgg": "x", "umd": umd, "name": name}
+    assert ac.kapt_match(c("풍덕천동", "현대"), lst) == []
+    assert ac.kapt_match_loose(c("풍덕천동", "현대"), lst) == ["A1"]
+    assert ac.kapt_match_loose(c("응봉동", "대림(2차)"), lst) == ["A3"]
+    assert ac.kapt_match_loose(c("상일동", "고덕센트럴IPARK"), lst) == ["A4"]
+    assert ac.kapt_match_loose(c("금호동1가", "벽산"), lst) == ["A5"]
+    assert ac.kapt_match_loose(c("다른동", "현대"), lst) == []
