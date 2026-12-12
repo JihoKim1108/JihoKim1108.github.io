@@ -84,6 +84,17 @@
 .apt-m-controls { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--ru-s2) var(--ru-s4); align-items: center; margin-bottom: var(--ru-s3); }
 .apt-m-controls .apt-tabs { margin: 0; }
 .apt-m-views { display: flex; flex-wrap: wrap; gap: var(--ru-s2); align-items: center; }
+.apt-m-search { position: relative; }
+.apt-m-search input { min-height: 34px; width: 13em; max-width: 100%; padding: 0 12px; border: 1px solid var(--ru-border); border-radius: 999px; background: var(--ru-surface); color: var(--ru-text); font: 400 var(--ru-fs-14)/1.2 var(--ru-font); }
+.apt-m-search input:focus-visible { outline: 2px solid var(--ru-focus); outline-offset: 1px; }
+.apt-m-hits { position: absolute; z-index: 1000; top: calc(100% + 4px); left: 0; min-width: 100%; width: max-content; max-width: min(24rem, 90vw); margin: 0; padding: 4px; list-style: none; background: var(--ru-surface); border: 1px solid var(--ru-border); border-radius: 12px; box-shadow: var(--ru-shadow-sm); }
+.apt-m-hit { display: flex; gap: var(--ru-s2); align-items: baseline; padding: 6px 8px; border-radius: 8px; cursor: pointer; font-size: var(--ru-fs-14); }
+.apt-m-hit:hover, .apt-m-hit[aria-selected="true"] { background: var(--ru-accent-soft); }
+.apt-m-hit-kind { flex: none; font-size: var(--ru-fs-12); color: var(--ru-text-2); min-width: 2.2em; }
+.apt-m-hit-name { color: var(--ru-text); }
+.apt-m-hit-sub { font-size: var(--ru-fs-12); color: var(--ru-text-2); }
+.apt-m-hit-none { padding: 6px 8px; font-size: var(--ru-fs-12); color: var(--ru-text-2); }
+@media (max-width: 600px) { .apt-m-search, .apt-m-search input { width: 100%; } .apt-m-views { width: 100%; } }
 .apt-m-pick { min-height: 34px; padding: 0 12px; border: 1px solid var(--ru-border); border-radius: 999px; background: var(--ru-surface-2); color: var(--ru-text); font: 400 var(--ru-fs-14)/1.2 var(--ru-font); max-width: 12em; }
 .apt-m-wrap { display: grid; gap: var(--ru-s4); }
 @media (min-width: 1000px) { .apt-m-wrap { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: start; } }
@@ -132,6 +143,12 @@ ul.apt-m-list { list-style: none; padding-left: 0; }
 path.apt-m-sgg, path.apt-m-dong { fill: var(--mf); stroke: var(--ru-border); }
 path.apt-m-sgg:hover, path.apt-m-dong:hover { stroke: var(--ru-text); stroke-width: 1.5; }
 path.apt-m-on { stroke: var(--ru-text); stroke-width: 2.5; }
+/* 누른 구에 브라우저 초점 사각형이 그려지지 않게. 키보드 초점은 경계선으로 보여 준다. */
+#apt-map path.leaflet-interactive:focus { outline: none; }
+#apt-map path.leaflet-interactive:focus-visible { stroke: var(--ru-focus); stroke-width: 2.5; }
+/* 확대(배경 지도 표시) 중에는 색을 옅게 해 도로·지명이 비치게 */
+.apt-m-detail path.apt-m-sgg, .apt-m-detail path.apt-m-dong { fill-opacity: .5; }
+.apt-m-detail path.apt-m-bx { fill-opacity: 0; }
 path.apt-m-sido { stroke: var(--ru-text-2); fill: none; pointer-events: none; }
 path.apt-m-cx { fill: var(--mf); stroke: var(--ru-text); }
 path.apt-m-bench { stroke: var(--ru-chart-2); }

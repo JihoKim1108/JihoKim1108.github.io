@@ -84,3 +84,32 @@ def test_merge_split_complex():
     (c,) = agg["complexes"]
     assert c["name"] == "마포래미안푸르지오" and c["sizes"][0]["n6"] == 3 and c["sizes"][0]["med"] == 250000
     assert agg["benchmarks"] == {"마포래미안푸르지오": c["id"]}
+
+
+def test_assign_split_moves_old_code_trades():
+    def t(sgg, umd, price, date="2026-03-02"):
+        return {"sgg": sgg, "umd": umd, "name": "A", "area": 84.0, "floor": 5, "date": date, "price": price, "cancel": False}
+    new = [t("28290", "마전동", 50000, "2026-09-01"), t("28275", "청라동", 70000, "2026-09-01")]
+    old = [t("28260", "마전동", 48000), t("28260", "청라동", 69000), t("28260", "불로동", 40000),
+           t("28260", "없는동", 1), dict(t("28260", "청라동", 70000, "2026-09-01"))]
+    geo = {"28290": ["불로대곡"], "28275": ["청라"]}
+    moved, dropped = ac.assign_split(old, new, ["28275", "28290"], geo)
+    got = {(m["umd"], m["sgg"]) for m in moved}
+    assert got == {("마전동", "28290"), ("청라동", "28275"), ("불로동", "28290")}
+    assert len(moved) == 3  # 새 코드에 이미 있는 같은 거래는 빼고
+    assert dropped == 1
+    assert ac.dkey("금호동4가") == "금호" and ac.dkey("불로대곡동") == "불로대곡"
+
+
+def test_kapt_parse_and_match():
+    js = '{"response":{"header":{"resultCode":"00","resultMsg":"OK"},"body":{"items":[{"kaptCode":"A1","kaptName":"마포래미안푸르지오","as3":"아현동"},{"kaptCode":"A2","kaptName":"공덕자이","as3":"공덕동"}],"totalCount":2}}}'
+    assert [i["kaptCode"] for i in ac.kapt_items(js)] == ["A1", "A2"]
+    one = '{"response":{"header":{"resultCode":"00"},"body":{"item":{"kaptCode":"A1","kaptdaCnt":"3885"}}}}'
+    assert ac.kapt_items(one) == [{"kaptCode": "A1", "kaptdaCnt": "3885"}]
+    xml = "<response><header><resultCode>00</resultCode></header><body><item><kaptCode>A1</kaptCode><kaptdaCnt>3885</kaptdaCnt></item></body></response>"
+    assert ac.kapt_items(xml) == [{"kaptCode": "A1", "kaptdaCnt": "3885"}]
+    with pytest.raises(RuntimeError):
+        ac.kapt_items("<OpenAPI_ServiceResponse><cmmMsgHeader><returnAuthMsg>SERVICE_KEY_IS_NOT_REGISTERED_ERROR</returnAuthMsg></cmmMsgHeader></OpenAPI_ServiceResponse>")
+    lst = [{"code": "A1", "n": "마포래미안푸르지오", "umd": "아현동"}, {"code": "A3", "n": "래미안", "umd": "공덕동"}]
+    assert ac.kapt_match({"name": "마포 래미안푸르지오", "umd": "아현동"}, lst) == ["A1"]
+    assert ac.kapt_match({"name": "마포래미안푸르지오", "umd": "공덕동"}, lst) == []

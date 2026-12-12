@@ -306,26 +306,52 @@
     var lines = benchList().filter(function (x) { return x.z && x.z.m; }).map(function (x, i) {
       return { label: x.b.label, i: i, pts: x.z.m.map(function (v, j) { return v && (!mine || mine[j]) ? v - (mine ? mine[j] : 0) : null; }) };
     });
-    var box = clear($("apt-bench-chart"));
-    box.appendChild(h("h3", { text: mine ? "기준 단지 시세 − 지금 집 시세 (월별 중위)" : "기준 단지 월별 중위 시세 (지금 집을 고르면 차이로 바뀐다)" }));
-    box.appendChild(lineChart(months, lines));
+    S.benchChart = { months: months, lines: lines, title: mine ? "기준 단지 시세 − 지금 집 시세 (월별 중위)" : "기준 단지 월별 중위 시세 (지금 집을 고르면 차이로 바뀐다)" };
+    drawBenchChart();
+  }
+  function drawBenchChart() {
+    var c = S.benchChart, box = $("apt-bench-chart");
+    if (!c || !box) return;
+    clear(box);
+    box.appendChild(h("h3", { text: c.title }));
+    box.appendChild(lineChart(c.months, c.lines, box.clientWidth));
+  }
+  // y-axis labels: short 억/만 text, so the left margin can fit them
+  function axisWon(v) {
+    if (Math.abs(v) < 1e-6) return "0";
+    var neg = v < 0, a = Math.abs(v), out;
+    if (a >= 10000) { var e = a / 10000; out = (Math.abs(e - Math.round(e)) < 1e-9 ? Math.round(e) : e.toFixed(1)) + "억"; }
+    else out = Math.round(a).toLocaleString("ko-KR") + "만";
+    return (neg ? "−" : "") + out;
+  }
+  function niceStep(span) {
+    var raw = span / 4, mag = Math.pow(10, Math.floor(Math.log10(raw))), n = raw / mag;
+    return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * mag;
   }
 
-  function lineChart(months, lines) {
-    var W = 720, H = 260, L = 64, R = 16, T = 12, B = 28;
+  function lineChart(months, lines, boxW) {
+    // draw at the box's real width so 11px labels stay 11px on phones
+    var W = boxW > 0 ? Math.max(300, Math.min(960, Math.round(boxW))) : 720;
+    var H = W < 520 ? 220 : 260, R = 12, T = 12, B = 28;
     var vals = [];
     lines.forEach(function (l) { l.pts.forEach(function (v) { if (v !== null) vals.push(v); }); });
     if (!vals.length || months.length < 2) return h("p", { class: "ru-muted", text: "그릴 데이터가 없다." });
     var lo = Math.min.apply(null, vals.concat([0])), hi = Math.max.apply(null, vals);
-    var pad = (hi - lo) * 0.08 || 1000; lo -= pad; hi += pad;
+    if (hi - lo < 1000) hi = lo + 1000;
+    var step = niceStep(hi - lo);
+    lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
+    var ticks = [];
+    for (var tv = lo; tv <= hi + step / 2; tv += step) ticks.push(Math.round(tv));
+    var labels = ticks.map(axisWon);
+    var widest = Math.max.apply(null, labels.map(function (t) { return t.replace(/[억만]/g, "").length * 6.6 + (/[억만]/.test(t) ? 11 : 0); }));
+    var L = Math.ceil(widest) + 12;
     var x = function (j) { return L + (W - L - R) * j / (months.length - 1); };
     var y = function (v) { return T + (H - T - B) * (1 - (v - lo) / (hi - lo)); };
     var g = s("svg", { viewBox: "0 0 " + W + " " + H, class: "apt-chart", role: "img", "aria-label": "월별 추이 그래프" });
-    for (var t = 0; t <= 4; t++) {
-      var v = lo + (hi - lo) * t / 4;
+    ticks.forEach(function (v, t) {
       g.appendChild(s("line", { x1: L, x2: W - R, y1: y(v), y2: y(v), class: "apt-grid" }));
-      g.appendChild(s("text", { x: L - 6, y: y(v) + 4, "text-anchor": "end", class: "apt-axis", text: won(Math.round(v / 1000) * 1000) }));
-    }
+      g.appendChild(s("text", { x: L - 6, y: y(v) + 4, "text-anchor": "end", class: "apt-axis", text: labels[t] }));
+    });
     if (lo < 0 && hi > 0) g.appendChild(s("line", { x1: L, x2: W - R, y1: y(0), y2: y(0), class: "apt-zero" }));
     [0, Math.floor((months.length - 1) / 2), months.length - 1].forEach(function (j) {
       g.appendChild(s("text", { x: x(j), y: H - 8, "text-anchor": j === 0 ? "start" : j === months.length - 1 ? "end" : "middle", class: "apt-axis", text: months[j] }));
@@ -489,6 +515,15 @@
     })));
     out.appendChild(h("ul", { class: "ru-small ru-muted" }, S.policy.sources.map(function (x) { return h("li", { text: x }); })));
   }
+
+  var lastW = 0, resizeT = null;
+  window.addEventListener("resize", function () {
+    clearTimeout(resizeT);
+    resizeT = setTimeout(function () {
+      var box = $("apt-bench-chart"), w = box ? box.clientWidth : 0;
+      if (w && Math.abs(w - lastW) > 24) { lastW = w; drawBenchChart(); }
+    }, 150);
+  });
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", load); else load();
 })();
