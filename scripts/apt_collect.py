@@ -288,6 +288,57 @@ def kapt_match(c: dict, lst: list[dict]) -> list[str]:
     return [x["code"] for x in part]
 
 
+# 이름 앞에 붙는 지역 이름(‘수지현대’↔‘현대’). 읍면동 이름은 목록에서 따로 뽑아 더한다.
+KAPT_PLACE_WORDS = ("서울", "수지", "용인", "기흥", "강동", "성동", "마포", "동작", "용산", "강남", "서초", "송파",
+                    "분당", "판교", "과천", "광명", "하남", "위례", "목동", "신정", "고덕", "상도", "이수", "흑석")
+KAPT_ROMAN = (("i-park", "아이파크"), ("ipark", "아이파크"), ("e-편한세상", "e편한세상"), ("이편한세상", "e편한세상"),
+              ("sk뷰", "sk view"), ("lg", ""), ("엘지", ""), ("더샾", "더샵"))
+
+
+def kapt_canon(name: str, places: set[str]) -> str:
+    """느슨하게 맞출 때 쓰는 이름: 소문자, 괄호·‘아파트’·‘마을 이름’·앞의 지역 이름을 뗀다."""
+    n = norm(name).lower()
+    n = re.sub(r"\((제?\d+차(\d+단지)?|\d+단지)\)", r"\1", n)  # ‘대림(2차)’의 차수는 이름으로 남긴다
+    n = re.sub(r"\(.*?\)", "", n)
+    for a, b in KAPT_ROMAN:
+        n = n.replace(a, norm(b))
+    n = n.replace("아파트", "")
+    n = re.sub(r"^[가-힣]{1,4}마을", "", n)
+    changed = True
+    while changed:
+        changed = False
+        for p in sorted(places, key=len, reverse=True):
+            if n.startswith(p) and len(n) - len(p) >= 2:
+                n, changed = n[len(p):], True
+                break
+    return n
+
+
+def kapt_places(lst: list[dict]) -> set[str]:
+    out = set(KAPT_PLACE_WORDS)
+    for x in lst:
+        u = re.sub(r"\d+가$", "", x.get("umd") or "")
+        u = re.sub(r"(\d*동|읍|면|리)$", "", u)
+        if len(u) >= 2:
+            out.add(u)
+    return out
+
+
+def kapt_match_loose(c: dict, lst: list[dict]) -> list[str]:
+    """kapt_match가 못 맞춘 단지만: 같은 읍면동에서 지역 이름·괄호·로마자 표기를 걷어 낸 이름이 같은 단지가
+    하나뿐일 때 맞춘다(‘1차’만 다른 것도 하나뿐이면 맞춘다). 임대 단지는 거래 이름에 ‘임대’가 있을 때만."""
+    places = kapt_places(lst)
+    n = kapt_canon(c["name"], places)
+    if len(n) < 2:
+        return []
+    same = [x for x in lst if x.get("umd") == c["umd"] and ("임대" in c["name"] or "임대" not in x["n"])]
+    canon = [(x["code"], kapt_canon(x["n"], places)) for x in same]
+    hit = [k for k, m in canon if m == n]
+    if not hit:
+        hit = [k for k, m in canon if re.sub(r"(제?1차|1단지)$", "", m) == re.sub(r"(제?1차|1단지)$", "", n)]
+    return hit if len(hit) == 1 else []
+
+
 KAPT_MAX_NEW = 3000      # 한 번 실행에 새로 부를 단지 기본 정보 수(일일 호출 한도와 실행 시간 안에 머문다)
 KAPT_MAX_SEC = 15 * 60   # 단지 기본 정보 조회에 쓰는 최대 시간
 KAPT_EMPTY_STOP = 20     # 빈 응답이 이만큼 이어지면 한도에 닿은 것으로 보고 멈춘다
@@ -337,9 +388,19 @@ def attach_households(key: str, complexes: list[dict], warnings: list[str],
                 "used": (d.get("kaptUsedate") or "")[:8]}
     order = sorted(complexes, key=lambda c: -sum(z.get("n24", 0) for z in c.get("sizes", [])))
     for c in order:
-        codes = kapt_match(c, lists.get(c["sgg"], [])) if lists else cache.get("match", {}).get(c["id"], [])
+        loose = c["id"] in cache.get("loose", [])
         if lists:
+            lst = lists.get(c["sgg"], [])
+            codes = kapt_match(c, lst)
+            loose = not codes
+            if loose:
+                codes = kapt_match_loose(c, lst)
             cache.setdefault("match", {})[c["id"]] = codes
+            loose_ids = set(cache.get("loose", []))
+            (loose_ids.add if loose and codes else loose_ids.discard)(c["id"])
+            cache["loose"] = sorted(loose_ids)
+        else:
+            codes = cache.get("match", {}).get(c["id"], [])
         hh = 0
         for k in codes:
             if k not in info and failed < 5 and empty < KAPT_EMPTY_STOP and not capped:
@@ -381,7 +442,10 @@ def attach_households(key: str, complexes: list[dict], warnings: list[str],
                     if failed == 5:
                         warnings.append(f"세대수: 단지 기본 정보 조회가 계속 실패해 멈췄다 ({short_reason(e)})")
                         print(f"세대수 기본 정보 오류: {redact(e, key)}", file=sys.stderr)
-            hh += (info.get(k) or {}).get("hh") or 0
+            got = info.get(k) or {}
+            if loose and (got.get("used") or "")[:4].isdigit() and c.get("built") and abs(int(got["used"][:4]) - int(c["built"])) > 2:
+                continue  # 느슨하게 맞춘 단지는 준공 연도가 3년 넘게 다르면 다른 단지로 본다
+            hh += got.get("hh") or 0
         if hh:
             c["hh"] = hh
     KAPT.write_text(json.dumps(cache, ensure_ascii=False, separators=(",", ":"), sort_keys=True), encoding="utf-8")
