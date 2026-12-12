@@ -28,6 +28,7 @@ ENDPOINTS = [
     "https://overpass-api.de/api/interpreter",
     "https://overpass.kumi.systems/api/interpreter",
     "https://overpass.private.coffee/api/interpreter",
+    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
 ]
 UA = {"User-Agent": "apt-map-data-builder/1.0 (GitHub Actions; contact via repository issues)"}
 BBOX = (36.85, 126.0, 38.35, 127.95)  # 남, 서, 북, 동: 수도권과 그 둘레
@@ -44,7 +45,7 @@ def overpass(query: str, tries: int = 5) -> dict:
     for attempt in range(tries):
         for url in ENDPOINTS:
             try:
-                r = requests.post(url, data={"data": query}, headers=UA, timeout=900)
+                r = requests.post(url, data={"data": query}, headers=UA, timeout=420)
                 if r.status_code == 200:
                     return r.json()
                 last = f"{url} HTTP {r.status_code}"
@@ -62,21 +63,36 @@ def r5(x: float) -> float:
 
 def fetch_rail() -> dict:
     s, w, n, e = BBOX
-    # 한 번에 물으면 서버가 자주 끊어서 둘로 나눠 묻는다.
+    # 노선마다 선로 좌표를 붙여 받으면(out geom) 같은 선로가 상행·하행·지선마다 겹쳐 너무 커진다.
+    # 노선은 구성만(out body) 받고, 선로는 한 번씩만 좌표를 받는다(way(r.r); out skel geom).
     parts = [
-        f'relation["type"="route"]["route"~"^(subway|light_rail|monorail)$"]({s},{w},{n},{e});',
-        f'relation["type"="route"]["route"="train"]["name"~"호선|경의|중앙|경춘|경강|서해|공항|분당|수인|GTX|광역급행"]({s},{w},{n},{e});',
+        f'relation["type"="route"]["route"~"^(subway|light_rail|monorail)$"]({s},{w},{n},{e})->.r;',
+        f'relation["type"="route"]["route"="train"]["name"~"호선|경의|중앙|경춘|경강|서해|공항|분당|수인|GTX|광역급행"]({s},{w},{n},{e})->.r;',
     ]
     data = {"elements": []}
     for sel in parts:
-        q = f"[out:json][timeout:600][maxsize:1073741824];\n{sel}\nout geom({s},{w},{n},{e});"
+        q = f"[out:json][timeout:300];\n{sel}\n.r out body;\nway(r.r);\nout skel geom;"
         data["elements"] += overpass(q).get("elements", [])
         time.sleep(20)
-    ways: dict[str, list] = {}
-    routes = []
-    for el in data.get("elements", []):
+    geo: dict[str, list] = {}
+    for el in data["elements"]:
+        if el.get("type") == "way":
+            pts = [[r5(p["lat"]), r5(p["lon"])] for p in (el.get("geometry") or []) if p]
+            if len(pts) >= 2:
+                geo[str(el["id"])] = pts
+    for el in data["elements"]:
         if el.get("type") != "relation":
             continue
+        for m in el.get("members", []):
+            if m.get("type") == "way" and not m.get("geometry") and str(m.get("ref")) in geo:
+                m["geometry"] = [{"lat": a, "lon": b} for a, b in geo[str(m["ref"])]]
+    ways: dict[str, list] = {}
+    routes = []
+    seen_rel = set()
+    for el in data.get("elements", []):
+        if el.get("type") != "relation" or el["id"] in seen_rel:
+            continue
+        seen_rel.add(el["id"])
         t = el.get("tags", {})
         member_ways = []
         for m in el.get("members", []):
