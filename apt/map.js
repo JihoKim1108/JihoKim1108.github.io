@@ -500,11 +500,56 @@
     }
   }
 
-  function comboChart(months, bars, line, barLabel, lineLabel) {
+  /* ── 기간 선택과 과거 10년 자료(history.json, 매일 조금씩 채워진다) ───── */
+  var PERIODS = [[12, "1년"], [24, "2년"], [60, "5년"], [120, "10년"]];
+  M.period = 24;
+  function ymAdd(ym, k) { var y = +ym.slice(0, 4), m = +ym.slice(5, 7) - 1 + k; y += Math.floor(m / 12); m = ((m % 12) + 12) % 12; return y + "-" + (m < 9 ? "0" : "") + (m + 1); }
+  function histIdx(ym, base) { return (+ym.slice(0, 4) - +base.slice(0, 4)) * 12 + (+ym.slice(5, 7)) - (+base.slice(5, 7)); }
+  function loadHist() {
+    if (!M.histP) M.histP = fetch("/apt/data/history.json").then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
+      .then(function (hj) { M.hist = hj || { meta: {}, regions: {}, cx: {} }; M.hist.meta = M.hist.meta || {}; return M.hist; });
+    return M.histP;
+  }
+  function periodMonths() {
+    var mm = M.S.market.months, end = mm[mm.length - 1], out = [];
+    for (var k = M.period - 1; k >= 0; k--) out.push(ymAdd(end, -k));
+    return out;
+  }
+  /* 달 목록에 맞춰 최근 자료(market.json)와 과거 자료(history.json)를 잇는다. */
+  function series(months, recent, past) {
+    var mm = M.S.market.months, pos = {};
+    mm.forEach(function (m, i) { pos[m] = i; });
+    return months.map(function (m) { return pos[m] !== undefined ? recent(pos[m]) : M.hist ? past(m) : null; });
+  }
+  function periodBar(redraw) {
+    var box = h("div", { class: "apt-tabs apt-m-tabs apt-m-period", role: "group", "aria-label": "그래프 기간" }, [h("span", { class: "apt-switch-label", text: "기간" })]);
+    PERIODS.forEach(function (x) {
+      var on = M.period === x[0];
+      var b = h("button", { type: "button", class: "apt-m-chip" + (on ? " apt-m-chip-on" : ""), "aria-pressed": on ? "true" : "false", text: x[1] });
+      b.addEventListener("click", function () {
+        M.period = x[0];
+        if (x[0] > M.S.market.months.length && !M.hist) loadHist().then(redraw); else redraw();
+      });
+      box.appendChild(b);
+    });
+    return box;
+  }
+  function histNote(months, hasPast) {
+    if (M.period <= M.S.market.months.length) return null;
+    var meta = (M.hist && M.hist.meta) || {}, first = months[0], ff = meta.filled_from;
+    if (ff && ff <= first) return null;
+    var t = !meta.updated ? "과거 자료는 2026-12-13부터 매일 남는 조회 한도 안에서 채운다. 그 전까지는 최근 2년만 보인다."
+      : "과거 자료는 매일 최근 달부터 거꾸로 채우는 중이다" + (ff ? "(지금 " + ff + "부터 빈틈없이 찼다)." : ".") + " 빈 달은 그래프가 끊겨 보인다.";
+    if (!hasPast && meta.updated) t += " 이 단지는 과거 거래가 아직 없거나 그 무렵 다른 이름이었다.";
+    return h("p", { class: "apt-m-note", text: t });
+  }
+
+  function comboChart(months, bars, lines, barLabel) {
     var W = 520, H = 210, Lp = 58, R = 40, T = 10, B = 26, n = months.length;
-    var g = s("svg", { viewBox: "0 0 " + W + " " + H, class: "apt-chart", role: "img", "aria-label": lineLabel + "와 " + barLabel + " 월별 추이" });
-    var bmax = Math.max.apply(null, bars.concat([1]));
-    var lv = line.filter(function (v) { return v !== null && v !== undefined; });
+    var g = s("svg", { viewBox: "0 0 " + W + " " + H, class: "apt-chart", role: "img", "aria-label": lines.map(function (l) { return l.label; }).join(", ") + "와 " + barLabel + " 월별 추이" });
+    var bmax = Math.max.apply(null, bars.map(function (v) { return v || 0; }).concat([1]));
+    var lv = [];
+    lines.forEach(function (l) { l.vals.forEach(function (v) { if (v !== null && v !== undefined) lv.push(v); }); });
     var lo = lv.length ? Math.min.apply(null, lv) : 0, hi = lv.length ? Math.max.apply(null, lv) : 1;
     var pad = (hi - lo) * 0.15 || hi * 0.05 || 1; lo -= pad; hi += pad;
     var bw = (W - Lp - R) / n;
@@ -518,20 +563,58 @@
     }
     g.appendChild(s("text", { x: W - R + 6, y: yb(bmax) + 4, class: "apt-axis", text: bmax + "건" }));
     bars.forEach(function (v, j) {
-      g.appendChild(s("rect", { x: x(j) - bw * 0.35, y: yb(v), width: bw * 0.7, height: Math.max(0, H - B - yb(v)), class: "apt-m-bar" },
+      if (!v) return;
+      g.appendChild(s("rect", { x: x(j) - bw * 0.35, y: yb(v), width: Math.max(1, bw * 0.7), height: Math.max(0, H - B - yb(v)), class: "apt-m-bar" },
         [s("title", { text: months[j] + " " + barLabel + " " + v + "건" })]));
     });
-    var d = "", pen = false;
-    line.forEach(function (v, j) { if (v === null || v === undefined) { pen = false; return; } d += (pen ? "L" : "M") + x(j).toFixed(1) + "," + yl(v).toFixed(1); pen = true; });
-    g.appendChild(s("path", { d: d, class: "apt-line apt-c1" }));
-    line.forEach(function (v, j) { if (v !== null && v !== undefined) g.appendChild(s("circle", { cx: x(j), cy: yl(v), r: 2.4, class: "apt-dot apt-c1" }, [s("title", { text: months[j] + " " + lineLabel + " " + won(v) })])); });
+    var dotR = n > 60 ? 1.4 : n > 30 ? 1.9 : 2.4;
+    lines.forEach(function (l) {
+      var d = "", pen = false;
+      l.vals.forEach(function (v, j) { if (v === null || v === undefined) { pen = false; return; } d += (pen ? "L" : "M") + x(j).toFixed(1) + "," + yl(v).toFixed(1); pen = true; });
+      if (d) g.appendChild(s("path", { d: d, class: "apt-line " + l.cls }));
+      l.vals.forEach(function (v, j) { if (v !== null && v !== undefined) g.appendChild(s("circle", { cx: x(j), cy: yl(v), r: dotR, class: "apt-dot " + l.cls }, [s("title", { text: months[j] + " " + l.label + " " + won(v) })])); });
+    });
     [0, Math.floor((n - 1) / 2), n - 1].forEach(function (j) {
       g.appendChild(s("text", { x: x(j), y: H - 7, "text-anchor": j === 0 ? "start" : j === n - 1 ? "end" : "middle", class: "apt-axis", text: months[j] }));
     });
-    var legend = h("ul", { class: "apt-legend" }, [
-      h("li", null, [h("span", { class: "apt-sw apt-c1" }), lineLabel + "(왼쪽)"]),
-      h("li", null, [h("span", { class: "apt-sw apt-m-sw-bar" }), barLabel + "(막대)"])]);
+    var legend = h("ul", { class: "apt-legend" }, lines.filter(function (l) { return l.vals.some(function (v) { return v !== null && v !== undefined; }); })
+      .map(function (l) { return h("li", null, [h("span", { class: "apt-sw " + l.cls }), l.label + "(왼쪽)"]); })
+      .concat([h("li", null, [h("span", { class: "apt-sw apt-m-sw-bar" }), barLabel + "(막대)"])]));
     return h("div", null, [g, legend]);
+  }
+  /* 지역 차트: 거래량 막대 + 매매 평당가, (단지 집계 지역은) 전세 평당가 */
+  function regionChart(r) {
+    var box = h("div", { class: "apt-m-chartbox" });
+    function draw() {
+      clear(box);
+      var months = periodMonths(), hr = (M.hist && M.hist.regions[r.code]) || {};
+      var row = function (m) { return hr[m] || null; };
+      var bars = series(months, function (i) { return r.monthly[i] ? r.monthly[i].n : null; }, function (m) { return row(m) ? row(m)[0] : null; });
+      var ppp = series(months, function (i) { return r.monthly[i] ? r.monthly[i].ppp : null; }, function (m) { return row(m) ? row(m)[2] : null; });
+      var jp = series(months, function (i) { return r.monthly[i] ? r.monthly[i].jp : null; }, function (m) { return row(m) ? row(m)[3] : null; });
+      box.appendChild(periodBar(draw));
+      box.appendChild(comboChart(months, bars, [{ vals: ppp, label: "매매 평당가 중위", cls: "apt-c1" }, { vals: jp, label: "전세 평당가 중위", cls: "apt-c0" }], "거래량"));
+      var note = histNote(months, true); if (note) box.appendChild(note);
+    }
+    draw();
+    return box;
+  }
+  /* 단지 차트: 거래 건수 막대 + 매매·전세 월 중위 */
+  function complexChart(c, z) {
+    var box = h("div", { class: "apt-m-chartbox" });
+    function draw() {
+      clear(box);
+      var months = periodMonths(), hz = (M.hist && M.hist.cx[c.id] && M.hist.cx[c.id][String(z.area)]) || {}, base = (M.hist && M.hist.meta.base) || "2016-01";
+      function pick(rows, k) { var by = {}; (rows || []).forEach(function (x) { by[x[0]] = x; }); return function (m) { var x = by[histIdx(m, base)]; return x ? x[k] : null; }; }
+      var bars = series(months, function (i) { return z.t ? z.t[i] : null; }, pick(hz.t, 2));
+      var mm = series(months, function (i) { return z.m[i]; }, pick(hz.t, 1));
+      var jj = series(months, function (i) { return z.j ? z.j[i] : null; }, pick(hz.j, 1));
+      box.appendChild(periodBar(draw));
+      box.appendChild(comboChart(months, bars, [{ vals: mm, label: "매매 월 중위", cls: "apt-c1" }, { vals: jj, label: "전세 월 중위", cls: "apt-c0" }], "매매 건수"));
+      var note = histNote(months, !!(hz.t || hz.j)); if (note) box.appendChild(note);
+    }
+    draw();
+    return box;
   }
 
   function selectRegion(code, props) {
@@ -556,8 +639,7 @@
       stat("6개월 중위 평당가", won(r.ppp6), "1년 전 대비 " + pct(r.ppp_yoy, true)),
       stat("12개월 거래", (r.n12 || 0).toLocaleString("ko-KR") + "건", "전년 대비 " + pct(r.yoy, true)),
       stat("해제 거래 비율", pct(r.cancel_ratio), r.newhigh_ratio !== null && r.newhigh_ratio !== undefined ? "신고가 비율 " + pct(r.newhigh_ratio) : null)]));
-    var months = r.monthly.map(function (m) { return m.ym; });
-    p.appendChild(comboChart(months, r.monthly.map(function (m) { return m.n; }), r.monthly.map(function (m) { return m.ppp; }), "거래량", "평당가 중위"));
+    p.appendChild(regionChart(r));
     var cxs = M.S.market.complexes.filter(function (c) { return c.sgg === code; });
     if (cxs.length) {
       p.appendChild(h("p", { class: "apt-m-sub", text: "이 지역 단지 (거래 많은 순)" }));
@@ -609,7 +691,7 @@
       stat("6개월 중위", won(z.med), "거래 " + z.n6 + "건"),
       stat("마지막 실거래", z.last ? won(z.last.price) : "–", z.last ? z.last.date : null),
       stat("전세 중위", won(z.jeonse), z.jeonse && z.med ? "전세가율 " + pct(z.jeonse / z.med) : null)]));
-    p.appendChild(comboChart(M.S.market.months, z.t || z.m.map(function () { return 0; }), z.m, "거래 건수", "월 중위 실거래가"));
+    p.appendChild(complexChart(c, z));
     var rec = (c.recent || []).filter(function (t) { return t[1] === z.area; });
     if (!rec.length) rec = c.recent || [];
     if (rec.length) {
