@@ -62,13 +62,16 @@ def r5(x: float) -> float:
 
 def fetch_rail() -> dict:
     s, w, n, e = BBOX
-    q = f"""[out:json][timeout:900][maxsize:1073741824];
-(
-  relation["type"="route"]["route"~"^(subway|light_rail|monorail)$"]({s},{w},{n},{e});
-  relation["type"="route"]["route"="train"]["name"~"호선|경의|중앙|경춘|경강|서해|공항|분당|수인|GTX|광역급행"]({s},{w},{n},{e});
-);
-out geom({s},{w},{n},{e});"""
-    data = overpass(q)
+    # 한 번에 물으면 서버가 자주 끊어서 둘로 나눠 묻는다.
+    parts = [
+        f'relation["type"="route"]["route"~"^(subway|light_rail|monorail)$"]({s},{w},{n},{e});',
+        f'relation["type"="route"]["route"="train"]["name"~"호선|경의|중앙|경춘|경강|서해|공항|분당|수인|GTX|광역급행"]({s},{w},{n},{e});',
+    ]
+    data = {"elements": []}
+    for sel in parts:
+        q = f"[out:json][timeout:600][maxsize:1073741824];\n{sel}\nout geom({s},{w},{n},{e});"
+        data["elements"] += overpass(q).get("elements", [])
+        time.sleep(20)
     ways: dict[str, list] = {}
     routes = []
     for el in data.get("elements", []):
@@ -146,11 +149,24 @@ out center tags;"""
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", choices=["rail", "apts"])
+    ap.add_argument("--force", action="store_true", help="최근(7일 안)에 받은 파일도 다시 받기")
     a = ap.parse_args()
+
+    def fresh(name: str) -> bool:
+        f = SRC / name
+        if a.force or not f.exists():
+            return False
+        try:
+            got = json.loads(f.read_text(encoding="utf-8")).get("fetched", "")
+            return bool(got) and (time.time() - time.mktime(time.strptime(got, "%Y-%m-%d"))) < 7 * 86400
+        except (ValueError, OSError):
+            return False
     SRC.mkdir(parents=True, exist_ok=True)
     ok = fail = 0
     # 한쪽이 실패해도 다른 쪽은 저장한다(Overpass 서버가 자주 바쁘다).
-    if a.only in (None, "rail"):
+    if a.only in (None, "rail") and fresh("osm_rail.json"):
+        print("rail: 7일 안에 받은 파일이 있어 건너뜀", file=sys.stderr); ok += 1
+    elif a.only in (None, "rail"):
         try:
             rail = fetch_rail()
             (SRC / "osm_rail.json").write_text(json.dumps(rail, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
@@ -158,7 +174,9 @@ def main() -> None:
             ok += 1
         except OverpassError as e:
             print("rail 실패:", e, file=sys.stderr); fail += 1
-    if a.only in (None, "apts"):
+    if a.only in (None, "apts") and fresh("osm_apts.json"):
+        print("apts: 7일 안에 받은 파일이 있어 건너뜀", file=sys.stderr); ok += 1
+    elif a.only in (None, "apts"):
         try:
             apts = fetch_apts()
             (SRC / "osm_apts.json").write_text(json.dumps(apts, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
