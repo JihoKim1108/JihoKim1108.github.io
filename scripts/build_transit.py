@@ -209,12 +209,12 @@ def build() -> dict:
                  "excluded": sorted(EXCLUDE_LINES)},
         "lines": lines,
         "stations": rows,
-        "edges": line_edges(rows, lines),
-    } | _with_paths(lines)
+        "edges": (edges := line_edges(rows, lines)),
+    } | _with_paths(lines, rows, edges)
 
 
-def _with_paths(lines: list[str]) -> dict:
-    paths, meta = osm_paths(lines)
+def _with_paths(lines: list[str], rows: list | None = None, edges: list | None = None) -> dict:
+    paths, meta = osm_paths(lines, rows, edges)
     return {"paths": paths, "paths_meta": meta} if paths else {}
 
 
@@ -224,12 +224,41 @@ OSM_LINE_RULES = [
     (r"수인\s*[·ㆍ.]?\s*분당|분당선|수인선", "수인분당선"), (r"경의\s*[·ㆍ.]?\s*중앙|경의선", "경의중앙선"),
     (r"경춘", "경춘선"), (r"경강", "경강선"), (r"서해", "서해선"), (r"공항철도|공항선", "공항철도"),
     (r"김포\s*(골드|도시철도)", "김포골드라인"), (r"신림선", "신림선"), (r"우이\s*신설", "우이신설선"),
-    (r"의정부", "의정부경전철"), (r"에버라인|용인\s*경전철", "용인에버라인"),
+    (r"의정부\s*경전철", "의정부경전철"), (r"에버라인|용인\s*경전철", "용인에버라인"),
     (r"인천\s*(도시철도|지하철)?\s*1\s*호선", "인천1호선"), (r"인천\s*(도시철도|지하철)?\s*2\s*호선", "인천2호선"),
     (r"(?<![0-9])([1-9])\s*호선", None),  # 서울·수도권 1~9호선
 ]
 OSM_SKIP = re.compile(r"KTX|SRT|ITX|무궁화|새마을|누리로|관광|자기부상|화물|트램|tram", re.I)
 SIMPLIFY_M = 14  # 선로를 줄이는 허용 오차(m). 지도 축척에서 눈에 띄지 않는 정도
+CLIP_M = 1500  # 그 노선의 역·역 사이 연결선에서 이보다 먼 선로는 뺀다(춘천·천안 등 지도 밖 구간, 잘못 묶인 조각)
+
+
+def _xy(p, lat0):
+    return (p[1] * 111320 * math.cos(math.radians(lat0)), p[0] * 110540)
+
+
+def _seg_dist(p, a, b) -> float:
+    px, py = _xy(p, p[0]); ax, ay = _xy(a, p[0]); bx, by = _xy(b, p[0])
+    dx, dy = bx - ax, by - ay
+    L2 = dx * dx + dy * dy or 1e-9
+    t = max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / L2))
+    return math.hypot(px - ax - t * dx, py - ay - t * dy)
+
+
+def _clip(line: list, corridor: list) -> list[list]:
+    """역·역 연결선(corridor)에서 CLIP_M보다 먼 점을 빼고, 빠진 자리에서 선을 끊는다."""
+    out, cur = [], []
+    for p in line:
+        near = any(abs(p[0] - a[0]) < 0.2 and _seg_dist(p, a, b) <= CLIP_M for a, b in corridor)
+        if near:
+            cur.append(p)
+        else:
+            if len(cur) >= 2:
+                out.append(cur)
+            cur = []
+    if len(cur) >= 2:
+        out.append(cur)
+    return out
 
 
 def osm_line(route: dict) -> str | None:
@@ -298,7 +327,7 @@ def _chain(ways: list[list]) -> list[list]:
     return out
 
 
-def osm_paths(lines: list[str]) -> tuple[dict, dict]:
+def osm_paths(lines: list[str], rows: list | None = None, edges: list | None = None) -> tuple[dict, dict]:
     src = DATA / "src" / "osm_rail.json"
     if not src.exists():
         return {}, {}
@@ -314,6 +343,11 @@ def osm_paths(lines: list[str]) -> tuple[dict, dict]:
     for ln, wids in per.items():
         segs = [osm["ways"][w] for w in sorted(wids) if w in osm["ways"]]
         chained = _chain(segs)
+        if rows and edges:
+            li = lines.index(ln)
+            corridor = [((rows[a][1], rows[a][2]), (rows[b][1], rows[b][2])) for l2, a, b in edges if l2 == li]
+            corridor += [((r[1], r[2]), (r[1], r[2])) for r in rows if li in r[3]]
+            chained = [piece for c in chained for piece in _clip(c, corridor)]
         simp = [[[round(p[0], 5), round(p[1], 5)] for p in _dp(c, SIMPLIFY_M)] for c in chained]
         paths[str(lines.index(ln))] = [c for c in simp if len(c) >= 2]
     meta = {"source": "© OpenStreetMap contributors (ODbL)", "fetched": osm.get("fetched"),
