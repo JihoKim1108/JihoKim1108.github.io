@@ -187,7 +187,10 @@ path.apt-m-sido { stroke: var(--ru-text-2); fill: none; pointer-events: none; }
 .apt-m-ch-x { --cf: var(--ru-surface); }
 path.apt-m-cx { fill: var(--cf); stroke: var(--ru-text); stroke-opacity: .85; }
 path.apt-m-cx.apt-m-ch-x { stroke: var(--ru-text-2); stroke-opacity: .7; fill-opacity: .55; }
+/* 위치를 못 찾은 단지: 실제 위치처럼 보이지 않게 점선 테두리·옅은 채움 */
+path.apt-m-cx.apt-m-approx { stroke-dasharray: 2 2; fill-opacity: .35; stroke-opacity: .6; }
 .apt-m-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--cf); border: 1px solid var(--ru-text-2); flex: none; }
+.apt-m-dot.apt-m-dot-approx { border-style: dashed; opacity: .7; }
 .apt-m-legend-row { display: flex; flex-wrap: wrap; gap: 4px var(--ru-s3); align-items: center; flex-basis: 100%; }
 .apt-m-chline { display: flex; gap: 6px; align-items: center; margin: var(--ru-s1) 0 0; font-size: var(--ru-fs-12); color: var(--ru-text-2); }
 path.apt-m-stn { fill: var(--ru-surface); }
