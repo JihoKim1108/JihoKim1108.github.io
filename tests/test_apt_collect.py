@@ -246,3 +246,13 @@ def test_households_only_keeps_trades_and_skips_trade_api(tmp_path, monkeypatch)
     got = json.loads(out.read_text(encoding="utf-8"))
     assert got["complexes"][0]["hh"] == 120
     assert got["meta"]["warnings"] == ["다른 경고", "세대수: 새 경고"]
+
+
+def test_compact_warnings_groups_region_failures():
+    ws = [f"{c} 수집 실패, 지난 데이터 유지: {c} 2024-11: 429 Client Error: Too Many Requests for url: x" for c in ("11140", "11215")]
+    ws += ["41111 수집 실패, 지난 데이터 유지: timeout", "41113 수집 실패, 지난 데이터 유지: timeout", "세대수: 멈췄다"]
+    got = ac.compact_warnings(ws)
+    assert got[0].startswith("국토부 실거래 API 하루 호출 한도에 걸려 시군구 2곳")
+    assert got[1].startswith("시군구 2곳 수집 실패, 지난 데이터 유지 (41111, 41113)")
+    assert got[2] == "세대수: 멈췄다"
+    assert ac.compact_warnings(["다른 경고"]) == ["다른 경고"]
