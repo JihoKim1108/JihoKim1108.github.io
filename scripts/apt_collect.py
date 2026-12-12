@@ -278,10 +278,12 @@ KAPT_MAX_NEW = 3000      # 한 번 실행에 새로 부를 단지 기본 정보 
 KAPT_MAX_SEC = 15 * 60   # 단지 기본 정보 조회에 쓰는 최대 시간
 KAPT_EMPTY_STOP = 20     # 빈 응답이 이만큼 이어지면 한도에 닿은 것으로 보고 멈춘다
 KAPT_PAUSE = 0.2         # 기본 정보 호출 사이 쉬는 시간(초)
+KAPT_BACKOFF = 60        # 빈 응답이 오면 이만큼 쉬고 한 번 더 부른다(짧은 시간에 많이 부르면 빈 응답이 온다)
 
 
 def attach_households(key: str, complexes: list[dict], warnings: list[str],
-                      max_new: int = KAPT_MAX_NEW, max_sec: float = KAPT_MAX_SEC, pause: float = KAPT_PAUSE) -> None:
+                      max_new: int = KAPT_MAX_NEW, max_sec: float = KAPT_MAX_SEC, pause: float = KAPT_PAUSE,
+                      backoff: float = KAPT_BACKOFF) -> None:
     """단지에 세대수(hh)를 붙인다. 단지코드별 세대수는 apt/data/kapt.json에 모아 두고 새 단지만 부른다.
     거래가 많은 단지부터 부르고, 호출 수·시간 한도에 닿거나 빈 응답이 이어지면 멈춘다(나머지는 다음 실행에서 채운다).
     빈 응답은 저장하지 않아 다음 실행에서 다시 부른다. 시군구별 단지 목록도 저장해 목록 API가 막혀도 다시 맞춘다."""
@@ -310,7 +312,13 @@ def attach_households(key: str, complexes: list[dict], warnings: list[str],
         else:
             warnings.append(f"세대수: 단지 목록을 받지 못해 지난 값만 쓴다 ({redact(e, key)})")
         lists = {sgg: [{"code": x[0], "n": x[1], "umd": x[2]} for x in v] for sgg, v in cache.get("lists", {}).items()}
-    calls, failed, empty, t0, capped = 0, 0, 0, time.monotonic(), False
+    calls, failed, empty, t0, capped, waited = 0, 0, 0, time.monotonic(), False, False
+
+    def basis(k: str) -> dict:
+        it = kapt_get(sess, KAPT_INFO_URL, {"serviceKey": key, "kaptCode": k, "_type": "json"})
+        d = it[0] if it else {}
+        return {"hh": to_int(d.get("kaptdaCnt")) or to_int(d.get("hoCnt")), "dong": to_int(d.get("kaptDongCnt")),
+                "used": (d.get("kaptUsedate") or "")[:8]}
     order = sorted(complexes, key=lambda c: -sum(z.get("n24", 0) for z in c.get("sizes", [])))
     for c in order:
         codes = kapt_match(c, lists.get(c["sgg"], [])) if lists else cache.get("match", {}).get(c["id"], [])
@@ -326,14 +334,21 @@ def attach_households(key: str, complexes: list[dict], warnings: list[str],
                 try:
                     if calls and pause:
                         time.sleep(pause)
-                    it = kapt_get(sess, KAPT_INFO_URL, {"serviceKey": key, "kaptCode": k, "_type": "json"})
+                    row = basis(k)
                     calls += 1
-                    d = it[0] if it else {}
-                    row = {"hh": to_int(d.get("kaptdaCnt")) or to_int(d.get("hoCnt")), "dong": to_int(d.get("kaptDongCnt")),
-                           "used": (d.get("kaptUsedate") or "")[:8]}
-                    if row["hh"] or row["dong"] or row["used"]:
+                    ok = bool(row["hh"] or row["dong"] or row["used"])
+                    if not ok and not waited and backoff:
+                        # 성공 뒤 처음 빈 응답이면 잠깐 쉬고 다시 불러 본다. 그래서 오면 호출 간격을 늘린다.
+                        waited = True
+                        time.sleep(backoff)
+                        row = basis(k)
+                        calls += 1
+                        ok = bool(row["hh"] or row["dong"] or row["used"])
+                        if ok:
+                            pause = max(pause, 1.0)
+                    if ok:
                         info[k] = row
-                        empty = 0
+                        empty, waited = 0, False
                     else:
                         empty += 1
                         if empty == KAPT_EMPTY_STOP:

@@ -191,7 +191,7 @@ def test_attach_households_skips_empty_answers_and_keeps_lists(tmp_path, monkeyp
     monkeypatch.setattr(ac, "kapt_get", fake_get)
     cx = [{"id": str(i), "sgg": "11440", "name": f"단지{i}호", "umd": "아현동", "sizes": [{"n24": i}]} for i in range(4)]
     warn = []
-    ac.attach_households("k", cx, warn, pause=0)
+    ac.attach_households("k", cx, warn, pause=0, backoff=0)
     assert seen == ["K3", "K2", "K1"]     # 빈 응답 두 번 이어지면 멈춘다
     assert [c.get("hh") for c in cx] == [None, None, None, 100]
     saved = json.loads((tmp_path / "kapt.json").read_text(encoding="utf-8"))
@@ -207,5 +207,24 @@ def test_attach_households_skips_empty_answers_and_keeps_lists(tmp_path, monkeyp
 
     monkeypatch.setattr(ac, "kapt_get", list_down)
     cx2 = [{"id": "x", "sgg": "11440", "name": "단지1호", "umd": "아현동", "sizes": []}]
-    ac.attach_households("k", cx2, [], pause=0)
+    ac.attach_households("k", cx2, [], pause=0, backoff=0)
     assert cx2[0]["hh"] == 50
+
+
+def test_attach_households_backs_off_once_then_slows(tmp_path, monkeypatch):
+    monkeypatch.setattr(ac, "KAPT", tmp_path / "kapt.json")
+    lst = [{"kaptCode": f"K{i}", "kaptName": f"단지{i}호", "as3": "아현동"} for i in range(3)]
+    answers = {"K2": [[{"kaptdaCnt": "100"}]], "K1": [[], [{"kaptdaCnt": "70"}]], "K0": [[{"kaptdaCnt": "40"}]]}
+    slept = []
+
+    def fake_get(sess, url, params):
+        if url == ac.KAPT_LIST_URL:
+            return lst
+        return answers[params["kaptCode"]].pop(0)
+
+    monkeypatch.setattr(ac, "kapt_get", fake_get)
+    monkeypatch.setattr(ac.time, "sleep", lambda s: slept.append(s))
+    cx = [{"id": str(i), "sgg": "11440", "name": f"단지{i}호", "umd": "아현동", "sizes": [{"n24": i}]} for i in range(3)]
+    ac.attach_households("k", cx, [], pause=0, backoff=5)
+    assert [c.get("hh") for c in cx] == [40, 70, 100]
+    assert slept == [5, 1.0]             # 한 번 쉬고 다시 불러 받은 뒤로는 1초 간격
