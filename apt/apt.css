@@ -149,17 +149,39 @@ path.apt-m-on { stroke: var(--ru-text); stroke-width: 2.5; }
 #apt-map path.leaflet-interactive:focus { outline: none; }
 #apt-map path.leaflet-interactive:focus-visible { stroke: var(--ru-focus); stroke-width: 2.5; }
 /* 확대(배경 지도 표시) 중에는 색을 옅게 해 도로·지명이 비치게 */
-.apt-m-detail path.apt-m-sgg, .apt-m-detail path.apt-m-dong { fill-opacity: .62; }
-.apt-m-detail path.apt-m-bx { fill-opacity: 0; }
-.apt-m-tiles { filter: grayscale(1) contrast(.95) brightness(1.04); }
-[data-theme="dark"] .apt-m-tiles { filter: grayscale(1) invert(1) brightness(.9) contrast(.9); }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .apt-m-tiles { filter: grayscale(1) invert(1) brightness(.9) contrast(.9); } }
+/* 배경 지도와 급지 색: 타일은 회색으로 옅게 누르고, 급지 색 층은 곱하기로 겹쳐 도로·지명이 색 아래로 비친다.
+   다크 테마는 타일을 뒤집고 스크린으로 겹친다. 노선·역·단지는 위 층(aptLines·aptPoints)이라 섞이지 않는다. */
+.apt-m-tiles { filter: grayscale(1) contrast(.85) brightness(1.08); }
+#apt-map .leaflet-overlay-pane { mix-blend-mode: multiply; }
+[data-theme="dark"] .apt-m-tiles { filter: grayscale(1) invert(1) brightness(.78) contrast(.9); }
+[data-theme="dark"] #apt-map .leaflet-overlay-pane { mix-blend-mode: screen; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .apt-m-tiles { filter: grayscale(1) invert(1) brightness(.78) contrast(.9); }
+  :root:not([data-theme="light"]) #apt-map .leaflet-overlay-pane { mix-blend-mode: screen; }
+}
+.apt-m-detail path.apt-m-sgg, .apt-m-detail path.apt-m-dong { fill-opacity: .78; }
+path.apt-m-line-case { stroke: var(--ru-surface); fill: none; }
+path.apt-m-line { fill: none; }
+path.apt-m-biz { fill: color-mix(in srgb, var(--ru-text) 5%, transparent); stroke: var(--ru-text-2); }
+path.apt-m-biz-main { stroke: var(--ru-text); }
+.apt-m-biztag { pointer-events: none; }
+.apt-m-biztag span { position: absolute; transform: translate(-50%, -55%); padding: 1px 7px; border-radius: 999px; white-space: nowrap;
+  background: color-mix(in srgb, var(--ru-surface) 92%, transparent); border: 1px solid var(--ru-border); color: var(--ru-text-2);
+  font-size: 11px; font-weight: 600; line-height: 16px; }
+.apt-m-biztag span.apt-m-biztag-main { color: var(--ru-text); font-weight: 700; border-color: var(--ru-text-2); }
+.apt-m-layers { display: inline-flex; flex-wrap: wrap; gap: 4px var(--ru-s3); margin-left: auto; }
+.apt-m-toggle { cursor: pointer; }
+.apt-m-toggle input { margin: 0; accent-color: var(--ru-accent); }
+.apt-m-sw-line { border: 0; height: 4px; border-radius: 2px; background: linear-gradient(90deg, #0052A4 0 25%, #00A84D 25% 50%, #EF7C1C 50% 75%, #996CAC 75%); }
+.apt-m-sw-biz { width: 12px; height: 12px; border-radius: 50%; border: 1.5px dashed var(--ru-text); background: transparent; }
 path.apt-m-sido { stroke: var(--ru-text-2); fill: none; pointer-events: none; }
 path.apt-m-cx { fill: var(--mf); stroke: var(--ru-text); }
-path.apt-m-stn { fill: var(--ru-surface); stroke: var(--ru-text); }
+path.apt-m-stn { fill: var(--ru-surface); }
+path.apt-m-stn-x { stroke: var(--ru-text); }
 path.apt-m-fav { fill: transparent; stroke: #e0a800; cursor: pointer; }
 path.apt-m-fav:hover { stroke-width: 4; }
 path.apt-m-stn:hover { fill: var(--ru-text); }
+
 path.apt-m-bench { stroke: var(--ru-chart-2); }
 .leaflet-tooltip.apt-m-tip { background: var(--ru-surface); color: var(--ru-text); border: 1px solid var(--ru-border); box-shadow: none; font-size: var(--ru-fs-12); }
 .leaflet-tooltip.apt-m-tip::before { display: none; }

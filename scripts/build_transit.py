@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""수도권 전철역 위치(이름·좌표·노선)를 apt/data/transit.json으로 만든다. 지도에 역 위치를 점으로 찍는 데만 쓴다.
+"""수도권 전철역 위치(이름·좌표·노선)와 노선 연결선을 apt/data/transit.json으로 만든다. 지도에 역과 노선을 그리는 데만 쓴다.
+
+노선 연결선: 원본에는 역 순서가 없어서, 노선마다 역들을 가장 짧게 잇는 나무(최소 신장 트리)로 이웃 역을 찾고,
+그 방식이 틀리는 곳(순환선 2호선, 6호선 응암 순환, 지선 분기점 등)은 EDGE_FIX에서 이름으로 바로잡는다.
+선은 역과 역을 곧게 이은 것이라 실제 선로 모양과는 다르다.
 
 원본: 국가철도공단 철도산업정보센터(레일포털) '전체_도시철도역사정보' (공공데이터포털 전국도시철도역사정보표준데이터,
 이용허락범위 제한 없음). 수도권에 필요한 열만 apt/data/src/rail_stations.csv로 옮겨 커밋해 두고, 원본에 아직 없는
@@ -51,6 +55,61 @@ LINE_NAMES = {  # 원본 노선명 → 지도에 보일 짧은 이름
 # 원본 '경원선' 중 용산~왕십리 구간은 경의중앙선이 다닌다(1호선은 청량리 북쪽). 역번호로 바로잡는다.
 # 역번호는 노선끼리 겹칠 수 있어(용산 1003은 경부선·경원선 둘 다) (역번호, 노선명)으로 찾는다.
 LINE_BY_ID = {(i, "경원선"): "경의중앙선" for i in ("1003", "1008", "1009", "1010", "1011", "1012", "1013")}
+
+
+# (노선, 역, 역): 최소 신장 트리가 잘못 이은 선은 빼고(DROP), 빠진 선은 넣는다(ADD). 각 노선 역 순서는 위키백과 노선 문서 기준.
+EDGE_DROP = [
+    ("1호선", "구일", "가산디지털단지"), ("1호선", "관악", "광명"), ("1호선", "서동탄", "세마"),
+    ("2호선", "용답", "한양대"),
+    ("6호선", "역촌", "구산"),
+    ("경의중앙선", "서강대", "신촌"), ("경의중앙선", "효창공원앞", "서울"), ("경의중앙선", "중랑", "광운대"),
+    ("의정부경전철", "의정부중앙", "경전철의정부"),
+]
+EDGE_ADD = [
+    ("1호선", "구로", "가산디지털단지"), ("1호선", "금천구청", "광명"), ("1호선", "병점", "세마"),
+    ("2호선", "성수", "용답"), ("2호선", "합정", "당산"),  # 성수지선, 순환선 닫기
+    ("6호선", "독바위", "연신내"), ("6호선", "구산", "응암"),  # 응암 순환
+    ("경의중앙선", "가좌", "신촌"), ("경의중앙선", "신촌", "서울"),
+    ("의정부경전철", "흥선", "의정부중앙"),
+]
+
+
+def line_edges(stations: list[list], lines: list[str]) -> list[list[int]]:
+    """노선마다 [노선 번호, 역 번호, 역 번호] 목록."""
+    out = []
+    for li, ln in enumerate(lines):
+        nodes = [i for i, s in enumerate(stations) if li in s[3]]
+        if len(nodes) < 2:
+            continue
+        d = lambda a, b: hav(stations[a][1], stations[a][2], stations[b][1], stations[b][2])
+        best = {j: (d(nodes[0], j), nodes[0]) for j in nodes[1:]}
+        es = set()
+        while best:
+            j = min(best, key=lambda k: best[k][0])
+            _, p = best.pop(j)
+            es.add(frozenset((p, j)))
+            for k in best:
+                dk = d(j, k)
+                if dk < best[k][0]:
+                    best[k] = (dk, j)
+        by_name = {stations[i][0]: i for i in nodes}
+
+        def pair(a: str, b: str) -> frozenset:
+            if a not in by_name or b not in by_name:
+                raise SystemExit(f"EDGE_FIX: {ln}에 {a} 또는 {b} 역이 없음")
+            return frozenset((by_name[a], by_name[b]))
+        for l2, a, b in EDGE_DROP:
+            if l2 == ln:
+                e = pair(a, b)
+                if e not in es:
+                    raise SystemExit(f"EDGE_DROP: {ln} {a}-{b} 선이 이미 없음")
+                es.discard(e)
+        for l2, a, b in EDGE_ADD:
+            if l2 == ln:
+                es.add(pair(a, b))
+        out += [[li, *sorted(e)] for e in es]
+    out.sort()
+    return out
 
 
 def norm_name(n: str) -> str:
@@ -141,12 +200,14 @@ def build() -> dict:
 
     lines = sorted({ln for s in stations for ln in s["lines"]})
     base = sorted({r["데이터기준일자"] for r in raw})
+    rows = [[s["name"], round(s["lat"], 5), round(s["lng"], 5), [lines.index(ln) for ln in s["lines"]]] for s in stations]
     return {
         "meta": {"source": "국가철도공단 레일포털 전체 도시철도역사정보", "base": base[-1] if base else None,
                  "supplement": [f"{n} ({line}): {src}" for n, line, _, _, src in SUPPLEMENT],
                  "excluded": sorted(EXCLUDE_LINES)},
         "lines": lines,
-        "stations": [[s["name"], round(s["lat"], 5), round(s["lng"], 5), [lines.index(ln) for ln in s["lines"]]] for s in stations],
+        "stations": rows,
+        "edges": line_edges(rows, lines),
     }
 
 
@@ -158,7 +219,7 @@ def main(argv: list[str]) -> int:
         print(f"{SRC_CSV.relative_to(ROOT)}: 수도권 역 {csv_from_rows(a.xlsx_rows)}행")
     out = build()
     OUT.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    print(f"transit.json: 역 {len(out['stations'])}곳, 노선 {len(out['lines'])}개")
+    print(f"transit.json: 역 {len(out['stations'])}곳, 노선 {len(out['lines'])}개, 연결선 {len(out['edges'])}개")
     return 0
 
 

@@ -1,4 +1,6 @@
-/* 수도권 급지 지도. Leaflet + 통계청 SGIS 행정경계(admdongkor 가공본). 확대하면 OpenStreetMap 배경 지도를 깐다.
+/* 수도권 급지 지도. Leaflet + 통계청 SGIS 행정경계(admdongkor 가공본) + OpenStreetMap 배경 지도.
+   배경 지도는 회색으로 옅게 깔고, 급지 색은 곱하기(다크 테마는 스크린)로 겹쳐 도로·지명이 색 아래로 비친다.
+   지하철 노선·업무지구·단지 점은 그 위 층에 그대로 그린다.
    app.js가 데이터를 다 불러오면 보내는 "apt:data" 이벤트를 받아 그린다. 값은 전부 textContent로 넣는다. */
 (function () {
   "use strict";
@@ -6,7 +8,7 @@
   // 수도권 본토 범위(서해 섬은 빼고 맞춘다).
   var CAPITAL = [[36.9, 126.35], [38.3, 127.85]];
   var C = window.AptCalc;
-  var M = { S: null, map: null, sgg: null, dong: null, cx: null, labels: null, metric: "grade", region: {}, sel: null, geo: {} };
+  var M = { S: null, map: null, sgg: null, dong: null, cx: null, labels: null, metric: "grade", region: {}, sel: null, geo: {}, show: { lines: true, biz: true } };
 
   function h(tag, attrs, kids) {
     var el = document.createElement(tag);
@@ -61,6 +63,25 @@
     voly: { label: "거래량 1년 변화", steps: [-0.2, 0, 0.15, 0.3, 0.5],
       text: function (r) { return pct(r.yoy, true); } }
   };
+  /* 노선 색: 각 운영사 공식 노선 색. transit.json의 노선 이름 → 색 */
+  var LINE_COLOR = { "1호선": "#0052A4", "2호선": "#00A84D", "3호선": "#EF7C1C", "4호선": "#00A5DE", "5호선": "#996CAC",
+    "6호선": "#CD7C2F", "7호선": "#747F00", "8호선": "#E6186C", "9호선": "#BDB092", "GTX-A": "#9A6292", "경강선": "#003DA5",
+    "경의중앙선": "#77C4A3", "경춘선": "#0C8E72", "공항철도": "#0090D2", "김포골드라인": "#AD8605", "서해선": "#8FC31F",
+    "수인분당선": "#FABE00", "신림선": "#6789CA", "신분당선": "#D4003B", "용인에버라인": "#509F22", "우이신설선": "#B0CE18",
+    "의정부경전철": "#FDA600", "인천1호선": "#7CA8D5", "인천2호선": "#ED8B00" };
+  function lineColor(k) { return LINE_COLOR[M.transit.lines[k]] || "#8a94a3"; }
+  /* 주요 업무지구. 오피스 시장 보고서가 공통으로 쓰는 3대 권역(CBD·GBD·YBD, 서울 2040 도시기본계획의 3도심과 같다)과
+     네 번째 권역으로 흔히 묶는 판교(BBD), 그리고 2040 계획의 광역중심 가운데 업무 기능이 큰 마곡·상암·가산(G밸리).
+     중심은 둘레 전철역 좌표의 평균, 반지름은 대략적인 범위다(공식 경계가 아니다). */
+  var BIZ = [
+    { k: "CBD", n: "광화문·시청", c: [37.56805, 126.97962], r: 1300, main: true },
+    { k: "GBD", n: "강남·테헤란로", c: [37.5029, 127.04403], r: 1700, main: true },
+    { k: "YBD", n: "여의도", c: [37.52562, 126.92497], r: 1300, main: true },
+    { k: "BBD", n: "판교", c: [37.39926, 127.10817], r: 1100, main: true },
+    { k: "", n: "마곡", c: [37.5612, 126.83431], r: 1100 },
+    { k: "", n: "상암 DMC", c: [37.58013, 126.89393], r: 900 },
+    { k: "", n: "가산·구로 G밸리", c: [37.48415, 126.8905], r: 1300 }
+  ];
   function stationText(i) {
     var st = M.transit.stations[i];
     return st[0] + "역 (" + st[3].map(function (k) { return M.transit.lines[k]; }).join("·") + ")";
@@ -195,6 +216,45 @@
     document.addEventListener("keydown", function (e) { if (e.key === "Escape" && isOn() && !fsEl()) apply(false); });
   }
 
+  /* 지하철 노선: transit.json의 edges(이웃 역끼리 곧게 이은 선, 실제 선로 모양은 아니다)를 노선 색으로 그린다.
+     같은 색 선이 한 덩어리로 보이게 노선마다 하나의 MultiPolyline으로 묶고, 아래에 바탕색 테두리를 깔아
+     급지 색 위에서도 선이 떠 보이게 한다. */
+  function buildLines() {
+    var L = window.L, T = M.transit;
+    M.lines = null; M.lineCore = [];
+    if (!T || !T.edges) return;
+    var by = {}, all = [];
+    T.edges.forEach(function (e) {
+      var a = T.stations[e[1]], b = T.stations[e[2]], seg = [[a[1], a[2]], [b[1], b[2]]];
+      (by[e[0]] = by[e[0]] || []).push(seg); all.push(seg);
+    });
+    M.lines = L.layerGroup();
+    M.lineCase = L.polyline(all, { pane: "aptLines", interactive: false, className: "apt-m-line-case", lineCap: "round", lineJoin: "round", opacity: 1 }).addTo(M.lines);
+    Object.keys(by).forEach(function (k) {
+      var pl = L.polyline(by[k], { pane: "aptLines", color: lineColor(Number(k)), className: "apt-m-line", lineCap: "round", lineJoin: "round" });
+      pl.bindTooltip(T.lines[k], { sticky: true, className: "apt-m-tip" });
+      M.lineCore.push(pl.addTo(M.lines));
+    });
+  }
+  function buildBiz() {
+    var L = window.L;
+    M.biz = L.layerGroup();
+    BIZ.forEach(function (b) {
+      var nm = (b.k ? b.k + " " : "") + b.n;
+      L.circle(b.c, { pane: "aptLines", radius: b.r, weight: b.main ? 1.6 : 1.2, dashArray: "4 4", fillOpacity: 1,
+        className: "apt-m-biz" + (b.main ? " apt-m-biz-main" : "") })
+        .bindTooltip("업무지구 · " + nm, { sticky: true, className: "apt-m-tip" }).addTo(M.biz);
+      // 이름표는 원 위쪽 가장자리에 붙인다(가운데 동 이름·단지 점을 덜 가리게).
+      var top = L.latLng(b.c[0] + b.r / 111320, b.c[1]);
+      L.marker(top, { pane: "aptTags", interactive: false, keyboard: false,
+        icon: L.divIcon({ className: "apt-m-biztag", html: "", iconSize: [0, 0] }) })
+        .on("add", function (e) {
+          var el2 = e.target.getElement(); if (!el2) return;
+          clear(el2).appendChild(h("span", { class: b.main ? "apt-m-biztag-main" : "", text: nm }));
+        }).addTo(M.biz);
+    });
+  }
+
   function build() {
     var L = window.L, el = $("apt-map");
     if (!L || !el) { if (el) el.textContent = "지도 라이브러리를 불러오지 못했다."; return; }
@@ -204,11 +264,16 @@
     M.map.on("click focus", function () { M.map.scrollWheelZoom.enable(); });
     M.map.on("mouseout blur", function () { M.map.scrollWheelZoom.disable(); });
     M.map.attributionControl.setPrefix(false);
-    M.map.attributionControl.addAttribution("경계: 통계청 SGIS(공공누리 1유형), 가공 vuski/admdongkor(CC BY 4.0) · 역: 국가철도공단 레일포털 · 지도: Leaflet");
-    // 배경 지도(도로·지명): OpenStreetMap 표준 타일(키 없음, 출처 표기 필수). 확대했을 때만 깔고,
-    // 회색조로 눌러 급지 색과 겹쳐도 읽히게 한다. 다크 테마에서는 반전한다(apt.css).
+    M.map.attributionControl.addAttribution("경계: 통계청 SGIS(공공누리 1유형), 가공 vuski/admdongkor(CC BY 4.0) · 역·노선: 국가철도공단 레일포털 · 지도: Leaflet");
+    // 배경 지도(도로·지명): OpenStreetMap 표준 타일(키 없음, 출처 표기 필수). 늘 깔되 회색으로 옅게 누르고,
+    // 멀리서 볼 때는 더 옅게 한다. 다크 테마에서는 반전한다(apt.css).
     var tattr = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 기여자';
-    M.tiles = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: tattr, className: "apt-m-tiles" });
+    M.tiles = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: tattr, className: "apt-m-tiles" }).addTo(M.map);
+    // 층: 급지 색(overlayPane, 배경과 섞임) < 노선·업무지구 < 역·단지·관심 단지 < 이름표
+    M.map.createPane("aptLines").style.zIndex = 420;
+    M.map.createPane("aptPoints").style.zIndex = 440;
+    M.map.createPane("aptTags").style.zIndex = 460;
+    M.map.getPane("aptTags").style.pointerEvents = "none";
 
     M.sgg = L.geoJSON(M.geo.sgg, {
       style: function () { return { weight: 0.6, fillOpacity: 1 }; },
@@ -222,6 +287,10 @@
         layer.on("click", function () { selectRegion(code, f.properties); });
       }
     }).addTo(M.map);
+    // 처음 열 때는 서울 전체가 들어오게 맞춘다(경기·인천은 옮기거나 줄이면 보인다).
+    var seoul = null;
+    M.sgg.eachLayer(function (l) { if (String(l.feature.properties.sgg).indexOf("11") === 0) seoul = seoul ? seoul.extend(l.getBounds()) : L.latLngBounds(l.getBounds().getSouthWest(), l.getBounds().getNorthEast()); });
+    if (seoul) M.map.fitBounds(seoul, { padding: [10, 10], animate: false });
     L.geoJSON(M.geo.sido, { interactive: false, style: function () { return { className: "apt-m-sido", weight: 1.4, fill: false }; } }).addTo(M.map);
 
     M.dong = L.geoJSON(M.geo.dong, {
@@ -254,7 +323,7 @@
       var ang = (i * 137.5) * Math.PI / 180, rr = 0.0035 * (1 + (i % 3));
       var ll = L.latLng(base.lat + Math.sin(ang) * rr, base.lng + Math.cos(ang) * rr * 1.25);
       var n = c.sizes.reduce(function (a, z) { return a + z.n24; }, 0);
-      var m = L.circleMarker(ll, { radius: Math.max(5, Math.min(14, 3 + Math.sqrt(n) * 1.3)), weight: M.bench[c.id] ? 3 : 1.5,
+      var m = L.circleMarker(ll, { pane: "aptPoints", radius: Math.max(5, Math.min(14, 3 + Math.sqrt(n) * 1.3)), weight: M.bench[c.id] ? 3 : 1.5,
         className: "apt-m-cx apt-m-b" + (c.grade ? gbucket(c.grade) : "x") + (M.bench[c.id] ? " apt-m-bench" : ""), fillOpacity: 1 });
       var z = c.sizes.filter(function (z) { return z.area >= 80 && z.area <= 90; })[0] || c.sizes[c.sizes.length - 1];
       m.bindTooltip(c.name + (c.hh ? " (" + c.hh.toLocaleString("ko-KR") + "세대)" : "") + " · " + z.area + "㎡ " + won(z.med) + (M.bench[c.id] ? " · 기준 단지" : ""), { className: "apt-m-tip" });
@@ -263,10 +332,13 @@
       M.markers[c.id] = m;
     });
 
+    buildLines();
+    buildBiz();
+
     M.labels = L.layerGroup();
     Object.keys(M.region).forEach(function (code) {
       if (!M.sggCenter[code]) return;
-      L.marker(M.sggCenter[code], { interactive: false, keyboard: false,
+      L.marker(M.sggCenter[code], { pane: "aptTags", interactive: false, keyboard: false,
         icon: L.divIcon({ className: "apt-m-label", html: "", iconSize: [0, 0] }) })
         .on("add", function (e) {
           var el2 = e.target.getElement(); if (!el2) return;
@@ -275,10 +347,12 @@
         .addTo(M.labels);
     });
 
-    // 전철역 위치: 어느 지표든 확대하면 점으로 보인다(거리 계산은 하지 않는다).
+    // 전철역: 흰 점에 노선 색 테두리, 환승역은 조금 크게 진한 테두리(거리 계산은 하지 않는다).
     M.stations = L.layerGroup();
     if (M.transit) M.transit.stations.forEach(function (st, i) {
-      L.circleMarker([st[1], st[2]], { radius: st[3].length > 1 ? 5 : 4, weight: 1.5, className: "apt-m-stn", fillOpacity: 1 })
+      var x = st[3].length > 1;
+      L.circleMarker([st[1], st[2]], { pane: "aptPoints", radius: x ? 4.5 : 3.2, weight: x ? 1.8 : 1.6,
+        color: x ? null : lineColor(st[3][0]), className: "apt-m-stn" + (x ? " apt-m-stn-x" : ""), fillOpacity: 1 })
         .bindTooltip(stationText(i), { className: "apt-m-tip" }).addTo(M.stations);
     });
 
@@ -292,6 +366,13 @@
 
     function zoomLayers() {
       var z = M.map.getZoom(), detail = z >= 11;
+      toggle(M.lines, M.show.lines && z >= 9.5);
+      toggle(M.biz, M.show.biz);
+      if (M.lines) {
+        var w = z < 10.5 ? 1.4 : z < 12 ? 2.2 : z < 13.5 ? 3 : 3.8;
+        M.lineCase.setStyle({ weight: w + 2.4 });
+        M.lineCore.forEach(function (l) { l.setStyle({ weight: w, opacity: z < 10.5 ? 0.7 : 0.92 }); });
+      }
       // 동 단위 색은 급지 지표를 볼 때만 겹친다(다른 지표는 구 단위로만 모은다).
       toggle(M.dong, M.metric === "grade" && z >= 10.5);
       toggle(M.stations, z >= 11.5);
@@ -300,11 +381,11 @@
       if (M.map.hasLayer(M.stations)) M.stations.eachLayer(function (l) { if (l.bringToFront) l.bringToFront(); });
       M.favs.eachLayer(function (l) { if (l.bringToFront) l.bringToFront(); });
       toggle(M.labels, z >= 9.5 && !detail);
-      // 확대하면 배경 지도를 깔고 색을 옅게 해 도로·지명이 비치게 한다.
-      toggle(M.tiles, detail);
+      // 멀리서는 배경 지도를 더 옅게(지역 색이 먼저 읽히게), 확대하면 진하게(도로·지명이 읽히게).
+      M.tiles.setOpacity(z < 10.5 ? 0.5 : z < 12 ? 0.8 : 1);
       el.classList.toggle("apt-m-detail", detail);
     }
-    function toggle(layer, on) { if (on && !M.map.hasLayer(layer)) layer.addTo(M.map); else if (!on && M.map.hasLayer(layer)) M.map.removeLayer(layer); }
+    function toggle(layer, on) { if (!layer) return; if (on && !M.map.hasLayer(layer)) layer.addTo(M.map); else if (!on && M.map.hasLayer(layer)) M.map.removeLayer(layer); }
     M.zoomLayers = zoomLayers;
     M.map.on("zoomend", zoomLayers);
     zoomLayers();
@@ -347,6 +428,13 @@
       box.appendChild(h("span", { class: "apt-m-key" }, [h("span", { class: "apt-m-sw apt-m-b" + it.b }), it.t]));
     });
     box.appendChild(h("span", { class: "apt-m-key" }, [h("span", { class: "apt-m-sw apt-m-bx" }), "지표 없음"]));
+    var lay = h("span", { class: "apt-m-layers" });
+    [["lines", "지하철 노선", "apt-m-sw-line"], ["biz", "업무지구", "apt-m-sw-biz"]].forEach(function (x) {
+      var cb = h("input", { type: "checkbox", checked: M.show[x[0]] ? "checked" : null });
+      cb.addEventListener("change", function () { M.show[x[0]] = cb.checked; if (M.zoomLayers) M.zoomLayers(); });
+      lay.appendChild(h("label", { class: "apt-m-key apt-m-toggle" }, [cb, h("span", { class: "apt-m-sw " + x[2] }), x[1]]));
+    });
+    box.appendChild(lay);
   }
 
   /* ── 오른쪽 패널 ────────────────────────────────────── */
@@ -357,7 +445,7 @@
     window.AptFav.all().forEach(function (f) {
       var c = M.S.byId[f.id], mk = M.markers[f.id];
       if (!c || !mk) return;
-      window.L.circleMarker(mk.getLatLng(), { radius: Math.max(7, mk.getRadius() + 3), weight: 3, className: "apt-m-fav", fillOpacity: 1 })
+      window.L.circleMarker(mk.getLatLng(), { pane: "aptPoints", radius: Math.max(7, mk.getRadius() + 3), weight: 3, className: "apt-m-fav", fillOpacity: 1 })
         .bindTooltip("관심 단지 · " + c.name, { className: "apt-m-tip" })
         .on("click", function () { selectComplex(f.id, false, f.area); })
         .addTo(M.favs);
