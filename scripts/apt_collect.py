@@ -118,6 +118,19 @@ def service_key() -> str | None:
     return urllib.parse.unquote(k) if "%" in k else k  # 인코딩 키를 넣어도 동작하게
 
 
+KEY_PARAM = re.compile(r"(serviceKey=)[^&\s)'\"]+", re.I)
+
+
+def redact(text: str, key: str | None = None) -> str:
+    """경고·로그 문구에서 서비스 키를 지운다. 요청 오류 문구에는 키가 든 주소가 그대로 실리고,
+    경고는 공개 페이지(market.json)에 그대로 나가기 때문이다."""
+    text = KEY_PARAM.sub(r"\1***", str(text))
+    if key:
+        for k in {key, urllib.parse.quote(key, safe=""), urllib.parse.quote_plus(key)}:
+            text = text.replace(k, "***")
+    return text
+
+
 def fetch_month(sess: requests.Session, url: str, key: str, sgg: str, ym: str) -> list[ET.Element]:
     out, page = [], 1
     while True:
@@ -282,7 +295,11 @@ def attach_households(key: str, complexes: list[dict], warnings: list[str],
             lists[sgg] = [{"code": r.get("kaptCode", ""), "n": norm(r.get("kaptName", "")).replace("아파트", ""),
                            "umd": (r.get("as3") or "").strip()} for r in rows if r.get("kaptCode")]
     except Exception as e:  # noqa: BLE001
-        warnings.append(f"세대수: 단지 목록을 받지 못해 지난 값만 쓴다 ({e})")
+        status = getattr(getattr(e, "response", None), "status_code", None)
+        if status in (401, 403):
+            warnings.append("세대수: 공동주택 단지 목록 API 사용 승인이 아직 없어 세대수는 지난 값만 쓴다")
+        else:
+            warnings.append(f"세대수: 단지 목록을 받지 못해 지난 값만 쓴다 ({redact(e, key)})")
         lists = {}
     calls, failed, t0, capped = 0, 0, time.monotonic(), False
     order = sorted(complexes, key=lambda c: -sum(z.get("n24", 0) for z in c.get("sizes", [])))
@@ -576,7 +593,7 @@ def main(argv: list[str]) -> int:
             except Exception as e:  # noqa: BLE001
                 stale.append(code)
                 warnings.append(f"{code} 수집 실패, 지난 데이터 유지: {e}")
-                print(f"{code}: 실패 {e}", file=sys.stderr)
+                print(f"{code}: 실패 {redact(e, key)}", file=sys.stderr)
         if not ok_codes:
             print("모든 지역 수집 실패. 기존 파일을 바꾸지 않는다.", file=sys.stderr)
             return 1
@@ -620,7 +637,7 @@ def main(argv: list[str]) -> int:
     market = {
         "meta": {"generated_at": now.isoformat(timespec="minutes"), "sample": a.sample, "end_ym": end_ym,
                  "trade_from": trade_months[0], "rent_from": rent_months[0], "median_months": cfg.get("median_months", 6),
-                 "stale_regions": stale, "warnings": warnings,
+                 "stale_regions": stale, "warnings": [redact(w, None if a.sample else key) for w in warnings],
                  "source": "예시 데이터(실제 시세 아님)" if a.sample else "국토교통부 아파트 매매·전월세 실거래 API"},
         **agg,
     }

@@ -1,8 +1,10 @@
 """apt_collect: XML 파싱과 집계(네트워크 없음). python3 -m pytest tests/test_apt_collect.py"""
 import sys
+import urllib.parse
 from pathlib import Path
 
 import pytest
+import requests
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import apt_collect as ac  # noqa: E402
@@ -133,3 +135,26 @@ def test_attach_households_caps_new_calls(tmp_path, monkeypatch):
     assert seen == ["K2", "K1"]          # 거래 많은 단지부터
     assert [c.get("hh") for c in cx] == [None, 100, 100]
     assert any("다음 실행" in w for w in warn)
+
+
+def test_redact_hides_service_key_in_warnings():
+    key = "abc/def+ghi=="
+    msg = ("403 Client Error: Forbidden for url: https://apis.data.go.kr/x?serviceKey="
+           + urllib.parse.quote(key, safe="") + "&sigunguCode=11170")
+    out = ac.redact(msg, key)
+    assert "serviceKey=***" in out and "abc" not in out and "11170" in out
+    assert ac.redact(f"raw {key} end", key) == "raw *** end"
+
+
+def test_attach_households_403_gives_plain_warning(monkeypatch, tmp_path):
+    monkeypatch.setattr(ac, "KAPT", tmp_path / "kapt.json")
+    resp = requests.Response()
+    resp.status_code = 403
+
+    def boom(*a, **k):
+        raise requests.HTTPError("403 Client Error: Forbidden for url: https://x?serviceKey=SECRET", response=resp)
+
+    monkeypatch.setattr(ac, "kapt_get", boom)
+    warnings = []
+    ac.attach_households("SECRET", [{"id": "a", "sgg": "11170", "sizes": []}], warnings)
+    assert warnings == ["세대수: 공동주택 단지 목록 API 사용 승인이 아직 없어 세대수는 지난 값만 쓴다"]
