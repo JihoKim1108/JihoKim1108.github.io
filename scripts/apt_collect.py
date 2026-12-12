@@ -166,6 +166,9 @@ def fetch_region(key: str, sgg: str, trade_months: list[str], rent_months: list[
 # ── 행정구역 분할 ────────────────────────────────────────
 def dkey(n: str) -> str:
     """법정동·행정동 이름을 같은 열쇠로(apt/map.js dkey와 같은 규칙): 마전동 → 마전, 금호동4가 → 금호."""
+    em = re.match(r"^(\S+[읍면])\s", (n or "").strip())
+    if em:  # 봉담읍 수영리 → 봉담읍 (경계가 읍·면 단위)
+        return em.group(1)
     k = re.sub(r"\d+", "", n or "").replace("제", "")
     k = re.sub(r"(가동|동가|동|가)$", "", k)
     k = re.sub(r"동$", "", k)
