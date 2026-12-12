@@ -258,8 +258,14 @@ def kapt_match(c: dict, lst: list[dict]) -> list[str]:
     return [x["code"] for x in part]
 
 
-def attach_households(key: str, complexes: list[dict], warnings: list[str]) -> None:
-    """단지에 세대수(hh)를 붙인다. 단지코드별 세대수는 apt/data/kapt.json에 모아 두고 새 단지만 부른다."""
+KAPT_MAX_NEW = 3000      # 한 번 실행에 새로 부를 단지 기본 정보 수(일일 호출 한도와 실행 시간 안에 머문다)
+KAPT_MAX_SEC = 15 * 60   # 단지 기본 정보 조회에 쓰는 최대 시간
+
+
+def attach_households(key: str, complexes: list[dict], warnings: list[str],
+                      max_new: int = KAPT_MAX_NEW, max_sec: float = KAPT_MAX_SEC) -> None:
+    """단지에 세대수(hh)를 붙인다. 단지코드별 세대수는 apt/data/kapt.json에 모아 두고 새 단지만 부른다.
+    거래가 많은 단지부터 부르고, 호출 수·시간 한도에 닿으면 멈춘다(나머지는 다음 실행에서 채운다)."""
     cache = json.loads(KAPT.read_text(encoding="utf-8")) if KAPT.exists() else {}
     info = cache.setdefault("info", {})
     sess = requests.Session()
@@ -278,14 +284,19 @@ def attach_households(key: str, complexes: list[dict], warnings: list[str]) -> N
     except Exception as e:  # noqa: BLE001
         warnings.append(f"세대수: 단지 목록을 받지 못해 지난 값만 쓴다 ({e})")
         lists = {}
-    calls, failed = 0, 0
-    for c in complexes:
+    calls, failed, t0, capped = 0, 0, time.monotonic(), False
+    order = sorted(complexes, key=lambda c: -sum(z.get("n24", 0) for z in c.get("sizes", [])))
+    for c in order:
         codes = kapt_match(c, lists.get(c["sgg"], [])) if lists else cache.get("match", {}).get(c["id"], [])
         if lists:
             cache.setdefault("match", {})[c["id"]] = codes
         hh = 0
         for k in codes:
-            if k not in info and failed < 5:
+            if k not in info and failed < 5 and not capped:
+                if calls >= max_new or time.monotonic() - t0 > max_sec:
+                    capped = True
+                    warnings.append(f"세대수: 이번 실행에서는 {calls}건까지만 새로 불렀다. 나머지 단지는 다음 실행에서 채운다")
+                    continue
                 try:
                     it = kapt_get(sess, KAPT_INFO_URL, {"serviceKey": key, "kaptCode": k, "_type": "json"})
                     calls += 1
