@@ -175,7 +175,16 @@ path.apt-m-biz-main { stroke: var(--ru-text); }
 .apt-m-sw-line { border: 0; height: 4px; border-radius: 2px; background: linear-gradient(90deg, #0052A4 0 25%, #00A84D 25% 50%, #EF7C1C 50% 75%, #996CAC 75%); }
 .apt-m-sw-biz { width: 12px; height: 12px; border-radius: 50%; border: 1.5px dashed var(--ru-text); background: transparent; }
 path.apt-m-sido { stroke: var(--ru-text-2); fill: none; pointer-events: none; }
-path.apt-m-cx { fill: var(--mf); stroke: var(--ru-text); }
+/* 단지 점 등락 색: 상승 빨강, 하락 파랑, 짙을수록 폭이 크다. 판단 보류는 속이 빈 회색 점. */
+.apt-m-ch-u3 { --cf: #c92a2a; } .apt-m-ch-u2 { --cf: #ef5a4f; } .apt-m-ch-u1 { --cf: #f6a8a1; }
+.apt-m-ch-f { --cf: color-mix(in srgb, var(--ru-text-2) 28%, var(--ru-surface)); }
+.apt-m-ch-d1 { --cf: #a3c4ee; } .apt-m-ch-d2 { --cf: #4d8fdb; } .apt-m-ch-d3 { --cf: #1b5bb0; }
+.apt-m-ch-x { --cf: var(--ru-surface); }
+path.apt-m-cx { fill: var(--cf); stroke: var(--ru-text); stroke-opacity: .85; }
+path.apt-m-cx.apt-m-ch-x { stroke: var(--ru-text-2); stroke-opacity: .7; fill-opacity: .55; }
+.apt-m-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--cf); border: 1px solid var(--ru-text-2); flex: none; }
+.apt-m-legend-row { display: flex; flex-wrap: wrap; gap: 4px var(--ru-s3); align-items: center; flex-basis: 100%; }
+.apt-m-chline { display: flex; gap: 6px; align-items: center; margin: var(--ru-s1) 0 0; font-size: var(--ru-fs-12); color: var(--ru-text-2); }
 path.apt-m-stn { fill: var(--ru-surface); }
 path.apt-m-stn-x { stroke: var(--ru-text); }
 path.apt-m-fav { fill: transparent; stroke: #e0a800; cursor: pointer; }
