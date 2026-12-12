@@ -332,7 +332,7 @@
         layer.on("click", function () { selectRegion(f.properties.sgg); });
       }
     });
-    // 행정동 중심점: 단지 위치를 동 중심 근처로 놓는 데 쓴다(정확한 단지 위치가 아니다).
+    // 행정동 중심점: OSM에서 못 찾은 단지를 동 중심 근처에 놓는 데 쓴다(정확한 위치가 아니다).
     M.dongCenter = {};
     M.dong.eachLayer(function (l) {
       var p = l.feature.properties, k = hkey(p.sgg, p.adm_nm.split(" ").pop());
@@ -734,7 +734,10 @@
       actions.unshift(fav);
     }
     p.appendChild(h("div", { class: "apt-m-actions" }, actions));
-    p.appendChild(h("p", { class: "apt-m-note", text: "지도의 점은 동 중심 근처에 놓았다. 정확한 단지 위치가 아니다." }));
+    var pl = M.places && M.places.p && M.places.p[id];
+    p.appendChild(h("p", { class: "apt-m-note", text: pl
+      ? "지도의 점은 OpenStreetMap에서 같은 이름으로 찾은 단지 위치다" + (pl[2] === 2 ? "(이름 일부가 맞은 경우라 확인이 필요하다)." : ".")
+      : "OpenStreetMap에서 이 단지를 찾지 못해 점을 동 안 어딘가에 놓았다. 정확한 단지 위치가 아니다." }));
   }
 
   /* ── 검색: 페이지에 있는 시군구·행정동·단지 이름 ─────────── */
