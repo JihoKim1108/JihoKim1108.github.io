@@ -21,11 +21,12 @@
 <link rel="stylesheet" href="/assets/research-ui/v2/charts.css">
 <script src="/assets/research-ui/v2/ui.js"></script>
 <link rel="stylesheet" href="/apt/vendor/leaflet/leaflet.css">
-<link rel="stylesheet" href="/apt/apt.css?v=c6aa3ab4">
+<link rel="stylesheet" href="/apt/apt.css?v=23ceb6a0">
 <script src="/apt/calc.js" defer></script>
 <script src="/apt/app.js?v=0dda1a4e" defer></script>
+<script src="/apt/fav.js?v=97da2eaf" defer></script>
 <script src="/apt/vendor/leaflet/leaflet.js" defer></script>
-<script src="/apt/map.js?v=55bb2bd0" defer></script>
+<script src="/apt/map.js?v=034e34ec" defer></script>
 </head>
 <body>
 <a class="ru-skip" href="#main">본문 바로가기</a>
@@ -56,6 +57,7 @@
   <nav class="ru-subnav" aria-label="이 페이지 목차">
     <ol>
       <li><a href="#nation">수도권 지도</a></li>
+      <li><a href="#fav">관심 단지</a></li>
       <li><a href="#me">내 조건</a></li>
       <li><a href="#limit">한계 시세</a></li>
       <li><a href="#bench">기준 단지</a></li>
@@ -94,6 +96,12 @@
       <aside class="apt-m-panel" id="apt-map-panel" aria-live="polite"></aside>
     </div>
     </div>
+  </section>
+
+  <section class="ru-section" id="fav" aria-labelledby="fav-title">
+    <h2 class="ru-h2" id="fav-title">관심 단지</h2>
+    <p class="ru-section-lead">담아 둔 단지의 시세와 최근 거래를 한곳에서 본다. 단지 이름으로 담거나, 지도에서 단지 점을 누르고 '관심 단지에 담기'를 누르면 된다. 담은 단지는 지도에 노란 테두리 점으로 늘 보인다. 목록은 이 브라우저에만 저장돼 다른 기기나 다른 브라우저에서는 보이지 않는다.</p>
+    <div id="apt-fav-out" aria-live="polite"></div>
   </section>
 
   <section class="ru-section" id="me" aria-labelledby="me-title">

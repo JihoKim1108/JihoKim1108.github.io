@@ -282,6 +282,14 @@
         .bindTooltip(stationText(i), { className: "apt-m-tip" }).addTo(M.stations);
     });
 
+    // 관심 단지: 어느 배율에서든 노란 테두리 점으로 보인다.
+    M.favs = L.layerGroup().addTo(M.map);
+    drawFavs();
+    document.addEventListener("apt:fav", function () {
+      drawFavs();
+      if (M.sel && M.sel.type === "complex") selectComplex(M.sel.id, false, M.sel.area);
+    });
+
     function zoomLayers() {
       var z = M.map.getZoom(), detail = z >= 11;
       // 동 단위 색은 급지 지표를 볼 때만 겹친다(다른 지표는 구 단위로만 모은다).
@@ -290,6 +298,7 @@
       toggle(M.cx, z >= 10);
       // 단지 점이 역 점을 가리지 않게, 역 점을 맨 위로 올린다.
       if (M.map.hasLayer(M.stations)) M.stations.eachLayer(function (l) { if (l.bringToFront) l.bringToFront(); });
+      M.favs.eachLayer(function (l) { if (l.bringToFront) l.bringToFront(); });
       toggle(M.labels, z >= 9.5 && !detail);
       // 확대하면 배경 지도를 깔고 색을 옅게 해 도로·지명이 비치게 한다.
       toggle(M.tiles, detail);
@@ -342,6 +351,18 @@
 
   /* ── 오른쪽 패널 ────────────────────────────────────── */
   function panel() { return clear($("apt-map-panel")); }
+  function drawFavs() {
+    if (!M.favs || !window.AptFav) return;
+    M.favs.clearLayers();
+    window.AptFav.all().forEach(function (f) {
+      var c = M.S.byId[f.id], mk = M.markers[f.id];
+      if (!c || !mk) return;
+      window.L.circleMarker(mk.getLatLng(), { radius: Math.max(7, mk.getRadius() + 3), weight: 3, className: "apt-m-fav", fillOpacity: 1 })
+        .bindTooltip("관심 단지 · " + c.name, { className: "apt-m-tip" })
+        .on("click", function () { selectComplex(f.id, false, f.area); })
+        .addTo(M.favs);
+    });
+  }
   function stat(label, value, sub) {
     return h("div", { class: "apt-m-stat" }, [h("span", { class: "apt-m-stat-l", text: label }), h("strong", { text: value }), sub ? h("span", { class: "apt-m-stat-s", text: sub }) : null]);
   }
@@ -449,7 +470,7 @@
   function selectComplex(id, fly, area) {
     var c = M.S.byId[id];
     if (!c) return;
-    M.sel = { type: "complex", id: id };
+    M.sel = { type: "complex", id: id, area: area };
     restyle();
     if (fly && M.markers[id]) M.map.setView(M.markers[id].getLatLng(), Math.max(M.map.getZoom(), 13));
     var z = c.sizes.filter(function (s2) { return s2.area === area; })[0] || c.sizes.filter(function (s2) { return s2.area >= 80 && s2.area <= 90; })[0] || c.sizes[c.sizes.length - 1];
@@ -487,7 +508,14 @@
       var sel = f.elements.tArea; if (sel) { sel.value = String(z.area); sel.dispatchEvent(new Event("change", { bubbles: true })); }
       var sec = $("limit"); if (sec && sec.scrollIntoView) sec.scrollIntoView({ behavior: "smooth", block: "start" });
     });
-    p.appendChild(h("div", { class: "apt-m-actions" }, [go]));
+    var actions = [go];
+    if (window.AptFav) {
+      var on = window.AptFav.has(id);
+      var fav = h("button", { type: "button", class: "ru-btn apt-m-favbtn", "aria-pressed": on ? "true" : "false", text: on ? "★ 관심 단지에서 빼기" : "☆ 관심 단지에 담기" });
+      fav.addEventListener("click", function () { if (window.AptFav.has(id)) window.AptFav.remove(id); else window.AptFav.add(id, z.area, c.name); });
+      actions.unshift(fav);
+    }
+    p.appendChild(h("div", { class: "apt-m-actions" }, actions));
     p.appendChild(h("p", { class: "apt-m-note", text: "지도의 점은 동 중심 근처에 놓았다. 정확한 단지 위치가 아니다." }));
   }
 
@@ -556,6 +584,16 @@
       else if (e.key === "Escape") { close(); }
     });
   }
+
+  // 관심 단지 목록에서 "지도"를 누르면 지도로 올라가 그 단지를 연다.
+  window.AptMap = {
+    showComplex: function (id, area) {
+      if (!M.map) return;
+      var st = $("apt-map-stage");
+      if (st && st.scrollIntoView) st.scrollIntoView({ behavior: "smooth", block: "start" });
+      selectComplex(id, true, area);
+    }
+  };
 
   /* ── 시작 ───────────────────────────────────────────── */
   function start(S) {
