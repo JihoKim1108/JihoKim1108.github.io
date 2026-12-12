@@ -17,6 +17,10 @@ on:
         description: "10년 과거 시세·전세만 더 채우기 (오늘 남은 호출 한도 안에서)"
         type: boolean
         default: false
+      osm_only:
+        description: "OpenStreetMap에서 철도 노선 모양·아파트 단지 위치만 새로 받기 (실거래 API는 부르지 않음)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -44,7 +48,7 @@ jobs:
           python -m pytest -q tests/test_apt_collect.py tests/test_apt_history.py
           node --test tests/apt_calc.test.mjs
       - name: Collect
-        if: ${{ !inputs.history_only }}
+        if: ${{ !inputs.history_only && !inputs.osm_only }}
         env:
           MOLIT_SERVICE_KEY: ${{ secrets.MOLIT_SERVICE_KEY }}
           HOUSEHOLDS_ONLY: ${{ inputs.households_only && '1' || '' }}
@@ -57,13 +61,17 @@ jobs:
         env:
           MOLIT_SERVICE_KEY: ${{ secrets.MOLIT_SERVICE_KEY }}
         run: python scripts/apt_history.py --trade-budget 6000 --rent-budget 3000 --minutes 75
+      # 노선 모양·단지 위치 원본(키 없는 공개 Overpass API). 손질은 build_transit.py·build_places.py가 한다.
+      - name: OSM
+        if: ${{ inputs.osm_only }}
+        run: python scripts/fetch_osm.py
       - name: Commit
         run: |
-          if [ -z "$(git status --porcelain apt/data/market.json apt/data/kapt.json apt/data/history.json)" ]; then echo "변경 없음"; exit 0; fi
+          if [ -z "$(git status --porcelain apt/data/market.json apt/data/kapt.json apt/data/history.json apt/data/src)" ]; then echo "변경 없음"; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add apt/data/market.json
-          git add apt/data/kapt.json apt/data/history.json 2>/dev/null || true
+          git add apt/data/kapt.json apt/data/history.json apt/data/src 2>/dev/null || true
           git commit -m "apt: 실거래 데이터 갱신 $(date -u +%Y-%m-%d)"
           git pull --rebase origin "${GITHUB_REF_NAME}"
           git push
