@@ -131,6 +131,20 @@ def redact(text: str, key: str | None = None) -> str:
     return text
 
 
+def short_reason(e: Exception) -> str:
+    """공개 페이지에 싣는 경고용으로 요청 오류를 짧은 말로 줄인다. 자세한 문구는 실행 기록에만 남긴다."""
+    status = getattr(getattr(e, "response", None), "status_code", None)
+    if status == 429:
+        return "하루 호출 한도 초과"
+    if status:
+        return f"HTTP {status}"
+    if isinstance(e, (requests.exceptions.ConnectTimeout, requests.exceptions.ReadTimeout)) or "timed out" in str(e):
+        return "공공데이터포털 서버가 응답하지 않음"
+    if isinstance(e, requests.exceptions.ConnectionError):
+        return "공공데이터포털 서버에 연결하지 못함"
+    return type(e).__name__
+
+
 def fetch_month(sess: requests.Session, url: str, key: str, sgg: str, ym: str) -> list[ET.Element]:
     out, page = [], 1
     while True:
@@ -310,7 +324,8 @@ def attach_households(key: str, complexes: list[dict], warnings: list[str],
         if status in (401, 403):
             warnings.append("세대수: 공동주택 단지 목록 API 사용 승인이 아직 없어 세대수는 지난 값만 쓴다")
         else:
-            warnings.append(f"세대수: 단지 목록을 받지 못해 지난 값만 쓴다 ({redact(e, key)})")
+            warnings.append(f"세대수: 단지 목록을 받지 못해 지난 값만 쓴다 ({short_reason(e)})")
+            print(f"세대수 단지 목록 오류: {redact(e, key)}", file=sys.stderr)
         lists = {sgg: [{"code": x[0], "n": x[1], "umd": x[2]} for x in v] for sgg, v in cache.get("lists", {}).items()}
     calls, failed, empty, t0, capped, waited = 0, 0, 0, time.monotonic(), False, False
     conn = [sess]
@@ -364,7 +379,8 @@ def attach_households(key: str, complexes: list[dict], warnings: list[str],
                 except Exception as e:  # noqa: BLE001
                     failed += 1
                     if failed == 5:
-                        warnings.append(f"세대수: 단지 기본 정보 조회가 계속 실패해 멈췄다 ({e})")
+                        warnings.append(f"세대수: 단지 기본 정보 조회가 계속 실패해 멈췄다 ({short_reason(e)})")
+                        print(f"세대수 기본 정보 오류: {redact(e, key)}", file=sys.stderr)
             hh += (info.get(k) or {}).get("hh") or 0
         if hh:
             c["hh"] = hh

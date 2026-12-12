@@ -256,3 +256,13 @@ def test_compact_warnings_groups_region_failures():
     assert got[1].startswith("시군구 2곳 수집 실패, 지난 데이터 유지 (41111, 41113)")
     assert got[2] == "세대수: 멈췄다"
     assert ac.compact_warnings(["다른 경고"]) == ["다른 경고"]
+
+
+def test_short_reason_keeps_public_warnings_short():
+    import requests
+    to = requests.exceptions.ConnectTimeout("HTTPSConnectionPool(host='apis.data.go.kr'): url /x?serviceKey=abc timed out")
+    assert ac.short_reason(to) == "공공데이터포털 서버가 응답하지 않음"
+    err = requests.exceptions.HTTPError("429")
+    err.response = type("R", (), {"status_code": 429})()
+    assert ac.short_reason(err) == "하루 호출 한도 초과"
+    assert "serviceKey" not in ac.short_reason(to)
