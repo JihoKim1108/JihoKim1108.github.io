@@ -1,4 +1,4 @@
-/* 수도권 급지 지도. Leaflet + 통계청 SGIS 행정경계(admdongkor 가공본). 확대하면 CARTO 배경 지도(OpenStreetMap)를 깐다.
+/* 수도권 급지 지도. Leaflet + 통계청 SGIS 행정경계(admdongkor 가공본). 확대하면 OpenStreetMap 배경 지도를 깐다.
    app.js가 데이터를 다 불러오면 보내는 "apt:data" 이벤트를 받아 그린다. 값은 전부 textContent로 넣는다. */
 (function () {
   "use strict";
@@ -125,16 +125,10 @@
     M.map.on("mouseout blur", function () { M.map.scrollWheelZoom.disable(); });
     M.map.attributionControl.setPrefix(false);
     M.map.attributionControl.addAttribution("경계: 통계청 SGIS(공공누리 1유형), 가공 vuski/admdongkor(CC BY 4.0) · 지도: Leaflet");
-    // 배경 지도(도로·지명): 키 없이 쓰는 CARTO 타일. 확대했을 때만 깔고, 지명은 색 위에 따로 얹는다.
-    var dark = document.documentElement.getAttribute("data-theme") === "dark" ||
-      (document.documentElement.getAttribute("data-theme") !== "light" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
-    var tbase = "https://{s}.basemaps.cartocdn.com/" + (dark ? "dark" : "light");
-    M.map.createPane("aptLabels");
-    M.map.getPane("aptLabels").style.zIndex = 450;
-    M.map.getPane("aptLabels").style.pointerEvents = "none";
-    var tattr = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 기여자 &copy; <a href="https://carto.com/attributions">CARTO</a>';
-    M.tiles = L.tileLayer(tbase + "_nolabels/{z}/{x}/{y}{r}.png", { subdomains: "abcd", maxZoom: 19, attribution: tattr });
-    M.tileLabels = L.tileLayer(tbase + "_only_labels/{z}/{x}/{y}{r}.png", { subdomains: "abcd", maxZoom: 19, pane: "aptLabels" });
+    // 배경 지도(도로·지명): OpenStreetMap 표준 타일(키 없음, 출처 표기 필수). 확대했을 때만 깔고,
+    // 회색조로 눌러 급지 색과 겹쳐도 읽히게 한다. 다크 테마에서는 반전한다(apt.css).
+    var tattr = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 기여자';
+    M.tiles = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: tattr, className: "apt-m-tiles" });
 
     M.sgg = L.geoJSON(M.geo.sgg, {
       style: function () { return { weight: 0.6, fillOpacity: 1 }; },
@@ -212,7 +206,6 @@
       toggle(M.labels, z >= 9.5 && !detail);
       // 확대하면 배경 지도를 깔고 색을 옅게 해 도로·지명이 비치게 한다.
       toggle(M.tiles, detail);
-      toggle(M.tileLabels, detail);
       el.classList.toggle("apt-m-detail", detail);
     }
     function toggle(layer, on) { if (on && !M.map.hasLayer(layer)) layer.addTo(M.map); else if (!on && M.map.hasLayer(layer)) M.map.removeLayer(layer); }
