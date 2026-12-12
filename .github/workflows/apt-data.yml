@@ -13,6 +13,10 @@ on:
         description: "세대수만 더 채우기 (실거래 API는 부르지 않음)"
         type: boolean
         default: false
+      history_only:
+        description: "10년 과거 시세·전세만 더 채우기 (오늘 남은 호출 한도 안에서)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -24,7 +28,7 @@ concurrency:
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -37,19 +41,29 @@ jobs:
         run: pip install requests pytest
       - name: Test
         run: |
-          python -m pytest -q tests/test_apt_collect.py
+          python -m pytest -q tests/test_apt_collect.py tests/test_apt_history.py
           node --test tests/apt_calc.test.mjs
       - name: Collect
+        if: ${{ !inputs.history_only }}
         env:
           MOLIT_SERVICE_KEY: ${{ secrets.MOLIT_SERVICE_KEY }}
           HOUSEHOLDS_ONLY: ${{ inputs.households_only && '1' || '' }}
         run: python scripts/apt_collect.py ${HOUSEHOLDS_ONLY:+--households-only}
+      # 10년 과거 시세: 매일 수집 뒤 남은 하루 호출 한도 안에서 조금씩 채운다(매매 6,000·전월세 3,000회까지, 한도에 걸리면 멈춤).
+      # 한 번 받은 달은 다시 받지 않아서 다 차면 하루에 한 달치(약 120회)만 부른다.
+      - name: History
+        if: ${{ github.event_name == 'schedule' || inputs.history_only }}
+        continue-on-error: true
+        env:
+          MOLIT_SERVICE_KEY: ${{ secrets.MOLIT_SERVICE_KEY }}
+        run: python scripts/apt_history.py --trade-budget 6000 --rent-budget 3000 --minutes 75
       - name: Commit
         run: |
-          if git diff --quiet -- apt/data/market.json && [ -z "$(git status --porcelain apt/data/kapt.json)" ]; then echo "변경 없음"; exit 0; fi
+          if [ -z "$(git status --porcelain apt/data/market.json apt/data/kapt.json apt/data/history.json)" ]; then echo "변경 없음"; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add apt/data/market.json apt/data/kapt.json 2>/dev/null || git add apt/data/market.json
+          git add apt/data/market.json
+          git add apt/data/kapt.json apt/data/history.json 2>/dev/null || true
           git commit -m "apt: 실거래 데이터 갱신 $(date -u +%Y-%m-%d)"
           git pull --rebase origin "${GITHUB_REF_NAME}"
           git push

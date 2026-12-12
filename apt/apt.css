@@ -124,6 +124,8 @@ ul.apt-m-list { list-style: none; padding-left: 0; }
 .apt-m-link:hover { text-decoration: underline; }
 .apt-m-link:focus-visible, .apt-m-chip:focus-visible { outline: 2px solid var(--ru-focus); outline-offset: 2px; }
 .apt-m-tabs { margin: var(--ru-s2) 0 0; }
+.apt-m-period { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ru-s2); margin: var(--ru-s3) 0 var(--ru-s1); }
+.apt-m-period .apt-m-chip { min-height: 28px; font-size: var(--ru-fs-12); }
 .apt-m-chip { border: 1px solid var(--ru-border); border-radius: 999px; padding: 0 var(--ru-s3); min-height: 32px; background: var(--ru-surface); color: var(--ru-text); font: 400 var(--ru-fs-14)/1 var(--ru-font); cursor: pointer; }
 .apt-m-chip-on { border-color: transparent; background: var(--ru-accent-soft); color: var(--ru-accent); font-weight: 700; }
 .apt-m-table { font-size: var(--ru-fs-12); }

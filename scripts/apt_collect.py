@@ -510,9 +510,14 @@ def aggregate(trades: list[dict], rents: list[dict], end_ym: str, cfg: dict, reg
         by_size.setdefault((k, int(t["area"])), []).append(t)
 
     rent_by: dict[tuple[str, int], list[int]] = {}
+    rent_m: dict[tuple[str, int], dict[str, list[int]]] = {}  # 전세 월별(추이 그래프)
     for r in rents:
-        if r["monthly"] == 0 and r["date"][:7] in recent:  # 전세만
-            rent_by.setdefault((cid(r["sgg"], r["umd"], r["name"]), int(r["area"])), []).append(r["deposit"])
+        if r["monthly"] != 0:  # 전세만(월세 낀 계약 제외)
+            continue
+        k2 = (cid(r["sgg"], r["umd"], r["name"]), int(r["area"]))
+        if r["date"][:7] in recent:
+            rent_by.setdefault(k2, []).append(r["deposit"])
+        rent_m.setdefault(k2, {}).setdefault(r["date"][:7], []).append(r["deposit"])
 
     newhigh = {code: [0, 0] for code in region_codes}  # [신고가 건수, 최근 거래 건수]
     for (k, area), ts in by_size.items():
@@ -536,6 +541,8 @@ def aggregate(trades: list[dict], rents: list[dict], end_ym: str, cfg: dict, reg
             "max24": max((t["price"] for t in live), default=None),
             "last": {"date": last["date"], "price": last["price"]} if last else None,
             "jeonse": median(jeonse), "jn": len(jeonse), "m": monthly, "t": counts,
+            "j": [median(rent_m.get((k, area), {}).get(ym, [])) for ym in all_months],
+            "jt": [len(rent_m.get((k, area), {}).get(ym, [])) for ym in all_months],
         })
     complexes = []
     for c in cx.values():
@@ -547,6 +554,10 @@ def aggregate(trades: list[dict], rents: list[dict], end_ym: str, cfg: dict, reg
     complexes.sort(key=lambda c: (c["sgg"], c["umd"], c["name"]))
 
     # regions
+    jp_by: dict[tuple[str, str], list[int]] = {}
+    for r in rents:
+        if r["monthly"] == 0:
+            jp_by.setdefault((r["sgg"], r["date"][:7]), []).append(round(r["deposit"] / r["area"] * PYEONG))
     regions = []
     for code in region_codes:
         rt = [t for t in trades if t["sgg"] == code]
@@ -563,6 +574,9 @@ def aggregate(trades: list[dict], rents: list[dict], end_ym: str, cfg: dict, reg
         rec_ppp = [round(ppp(t)) for t in rt if not t["cancel"] and not t.get("direct") and t["date"][:7] in recent]
         old_ppp = [round(ppp(t)) for t in rt if not t["cancel"] and not t.get("direct") and t["date"][:7] in set(months_back(ym_add(end_ym, -12), med_n))]
         p6, p6_old = median(rec_ppp), median(old_ppp)
+        if code in detail:  # 전세 평당가 중위(월세 낀 계약 제외)
+            for row in monthly:
+                row["jp"] = median(jp_by.get((code, row["ym"]), []))
         regions.append({"code": code, "monthly": monthly, "n12": n12, "prev12": p12,
                         "ppp6": p6, "ppp_yoy": round(p6 / p6_old - 1, 3) if p6 and p6_old else None,
                         "yoy": round(n12 / p12 - 1, 3) if p12 else None,

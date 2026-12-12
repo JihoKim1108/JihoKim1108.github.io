@@ -4,7 +4,7 @@
   "trade_months": 26,
   "show_months": 24,
   "volume_lag": 2,
-  "rent_months": 12,
+  "rent_months": 26,
   "median_months": 6,
   "regions": [
     {
