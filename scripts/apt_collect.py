@@ -605,11 +605,30 @@ def load_existing() -> dict | None:
         return None
 
 
+def households_only() -> int:
+    """세대수만 더 채운다. 실거래 API 호출 없이 단지 기본 정보 API만 부른다."""
+    key = service_key()
+    prev = load_existing()
+    if not key or not prev or prev.get("meta", {}).get("sample"):
+        print("키나 실제 market.json이 없어 세대수를 채우지 않는다.")
+        return 0
+    warnings: list[str] = []
+    attach_households(key, prev["complexes"], warnings)
+    meta = prev.setdefault("meta", {})
+    meta["warnings"] = [w for w in meta.get("warnings", []) if not w.startswith("세대수:")] + [redact(w, key) for w in warnings]
+    OUT.write_text(json.dumps(prev, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    return 0
+
+
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--sample", action="store_true", help="예시(가짜) 데이터로 market.json 생성")
     ap.add_argument("--end", help="마지막 계약월 YYYY-MM (기본: 이번 달)")
+    ap.add_argument("--households-only", action="store_true",
+                    help="실거래는 다시 받지 않고 지금 market.json에 세대수만 더 채운다(국토부 실거래 API를 부르지 않는다)")
     a = ap.parse_args(argv)
+    if a.households_only:
+        return households_only()
 
     cfg = json.loads((DATA / "config.json").read_text(encoding="utf-8"))
     now = dt.datetime.now(KST)

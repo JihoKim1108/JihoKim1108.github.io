@@ -411,7 +411,7 @@
       })));
     }
     if (!r) {
-      p.appendChild(h("p", { class: "ru-muted", text: "이 지역은 아직 실거래 지표가 없다. 다음 데이터 갱신(매주 토요일)에 채워진다." }));
+      p.appendChild(h("p", { class: "ru-muted", text: "이 지역은 아직 실거래 지표가 없다. 다음 데이터 갱신(매일)에 채워진다." }));
       return;
     }
     p.appendChild(h("div", { class: "apt-m-stats" }, [
