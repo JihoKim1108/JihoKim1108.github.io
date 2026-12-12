@@ -134,6 +134,9 @@ ul.apt-m-list { list-style: none; padding-left: 0; }
 
 /* 지도 색: 1(진함)~8(옅음, 급지만 7·8까지 쓴다), x = 지표 없음. Leaflet 경로의 fill 속성보다 CSS가 우선한다. */
 .leaflet-container { font-family: var(--ru-font); background: var(--ru-surface-2); z-index: 0; isolation: isolate; }
+/* 사이트 공통 "svg { max-width: 100% }"가 노선·역·단지 층(사용자 지정 pane)의 SVG를 폭 0으로 줄여 안 보이게 했다.
+   Leaflet은 overlayPane만 막아 주므로 모든 pane에 같은 예외를 둔다. */
+#apt-map .leaflet-pane > svg { max-width: none !important; max-height: none !important; }
 .apt-m-b1 { --mf: color-mix(in srgb, var(--ru-chart-1) 95%, var(--ru-surface)); }
 .apt-m-b2 { --mf: color-mix(in srgb, var(--ru-chart-1) 84%, var(--ru-surface)); }
 .apt-m-b3 { --mf: color-mix(in srgb, var(--ru-chart-1) 73%, var(--ru-surface)); }
