@@ -82,6 +82,28 @@
     { k: "", n: "상암 DMC", c: [37.58013, 126.89393], r: 900 },
     { k: "", n: "가산·구로 G밸리", c: [37.48415, 126.8905], r: 1300 }
   ];
+  /* 단지 시세 등락: 최근 6개월과 그 전 6개월의 ㎡당 실거래가 비교. 평형마다 월별 중위가를 거래 건수로 가중 평균해
+     ㎡당 값으로 바꾸고, 두 기간에 다 거래가 있는 평형만 거래 건수(두 기간 중 적은 쪽)로 가중해 합친다.
+     두 기간 거래가 각각 3건 미만이면 변화를 믿기 어려워 회색(판단 보류)으로 둔다. */
+  var CH_MIN = 3;
+  var CH_STEPS = [[0.15, "u3", "+15% 이상"], [0.07, "u2", "+7~15%"], [0.02, "u1", "+2~7%"], [-0.02, "f", "±2% 안"], [-0.07, "d1", "−2~7%"], [-0.15, "d2", "−7~15%"], [-Infinity, "d3", "−15% 이하"]];
+  function cxChange(c) {
+    var R = 0, w = 0, rn = 0, pn = 0, n = M.S.market.months.length;
+    c.sizes.forEach(function (z) {
+      function win(lo, hi) {
+        var sum = 0, k = 0;
+        for (var i = Math.max(0, lo); i < hi; i++) if (z.m[i] && z.t[i]) { sum += z.m[i] / z.area * z.t[i]; k += z.t[i]; }
+        return [k ? sum / k : null, k];
+      }
+      var r = win(n - 6, n), p = win(n - 12, n - 6);
+      rn += r[1]; pn += p[1];
+      if (r[0] && p[0]) { var ww = Math.min(r[1], p[1]); R += (r[0] / p[0] - 1) * ww; w += ww; }
+    });
+    return { v: rn >= CH_MIN && pn >= CH_MIN && w ? R / w : null, rn: rn, pn: pn };
+  }
+  function chKey(v) { if (v === null) return "x"; for (var i = 0; i < CH_STEPS.length; i++) if (v >= CH_STEPS[i][0]) return CH_STEPS[i][1]; return "d3"; }
+  function chWindows() { var m = M.S.market.months, n = m.length; return { recent: m[n - 6] + "~" + m[n - 1], prev: m[n - 12] + "~" + m[n - 7] }; }
+  function chText(ch) { return ch.v === null ? "등락 판단 보류(거래 " + ch.pn + "→" + ch.rn + "건)" : "6개월 등락 " + pct(ch.v, true); }
   function stationText(i) {
     var st = M.transit.stations[i];
     return st[0] + "역 (" + st[3].map(function (k) { return M.transit.lines[k]; }).join("·") + ")";
@@ -315,6 +337,7 @@
     M.sgg.eachLayer(function (l) { M.sggCenter[l.feature.properties.sgg] = mainCenter(l); });
     M.cx = L.layerGroup();
     M.markers = {};
+    M.change = {};
     M.S.market.complexes.forEach(function (c, i) {
       var pts = M.dongCenter[c.sgg + "|" + dkey(c.umd)], base;
       if (pts) base = L.latLng(pts.reduce(function (a, p) { return a + p.lat; }, 0) / pts.length, pts.reduce(function (a, p) { return a + p.lng; }, 0) / pts.length);
@@ -323,10 +346,11 @@
       var ang = (i * 137.5) * Math.PI / 180, rr = 0.0035 * (1 + (i % 3));
       var ll = L.latLng(base.lat + Math.sin(ang) * rr, base.lng + Math.cos(ang) * rr * 1.25);
       var n = c.sizes.reduce(function (a, z) { return a + z.n24; }, 0);
+      var ch = M.change[c.id] = cxChange(c);
       var m = L.circleMarker(ll, { pane: "aptPoints", radius: Math.max(5, Math.min(14, 3 + Math.sqrt(n) * 1.3)), weight: M.bench[c.id] ? 3 : 1.5,
-        className: "apt-m-cx apt-m-b" + (c.grade ? gbucket(c.grade) : "x") + (M.bench[c.id] ? " apt-m-bench" : ""), fillOpacity: 1 });
+        className: "apt-m-cx apt-m-ch-" + chKey(ch.v) + (M.bench[c.id] ? " apt-m-bench" : ""), fillOpacity: 1 });
       var z = c.sizes.filter(function (z) { return z.area >= 80 && z.area <= 90; })[0] || c.sizes[c.sizes.length - 1];
-      m.bindTooltip(c.name + (c.hh ? " (" + c.hh.toLocaleString("ko-KR") + "세대)" : "") + " · " + z.area + "㎡ " + won(z.med) + (M.bench[c.id] ? " · 기준 단지" : ""), { className: "apt-m-tip" });
+      m.bindTooltip(c.name + (c.hh ? " (" + c.hh.toLocaleString("ko-KR") + "세대)" : "") + " · " + z.area + "㎡ " + won(z.med) + " · " + chText(ch) + (M.bench[c.id] ? " · 기준 단지" : ""), { className: "apt-m-tip" });
       m.on("click", function () { selectComplex(c.id); });
       m.addTo(M.cx);
       M.markers[c.id] = m;
@@ -428,6 +452,11 @@
       box.appendChild(h("span", { class: "apt-m-key" }, [h("span", { class: "apt-m-sw apt-m-b" + it.b }), it.t]));
     });
     box.appendChild(h("span", { class: "apt-m-key" }, [h("span", { class: "apt-m-sw apt-m-bx" }), "지표 없음"]));
+    var w = chWindows();
+    var cxl = h("span", { class: "apt-m-legend-row" }, [h("span", { class: "apt-m-legend-title", text: "단지 점: ㎡당 시세 등락 (" + w.recent + ", 그 전 6개월 대비)" })]);
+    CH_STEPS.forEach(function (x) { cxl.appendChild(h("span", { class: "apt-m-key" }, [h("span", { class: "apt-m-dot apt-m-ch-" + x[1] }), x[2]])); });
+    cxl.appendChild(h("span", { class: "apt-m-key" }, [h("span", { class: "apt-m-dot apt-m-ch-x" }), "거래 적어 판단 보류"]));
+    box.appendChild(cxl);
     var lay = h("span", { class: "apt-m-layers" });
     [["lines", "지하철 노선", "apt-m-sw-line"], ["biz", "업무지구", "apt-m-sw-biz"]].forEach(function (x) {
       var cb = h("input", { type: "checkbox", checked: M.show[x[0]] ? "checked" : null });
@@ -458,7 +487,7 @@
     M.sel = { type: "home" };
     var p = panel(), rs = M.S.market.regions.slice();
     p.appendChild(h("h3", { class: "apt-m-h", text: "지역이나 단지를 눌러 보세요" }));
-    p.appendChild(h("p", { class: "ru-muted", text: "색은 위에서 고른 지표다. 확대하면 행정동 급지와 단지 점이 보인다. 점 크기는 24개월 거래 건수다." }));
+    p.appendChild(h("p", { class: "ru-muted", text: "색은 위에서 고른 지표다. 확대하면 행정동 급지와 단지 점이 보인다. 점 크기는 24개월 거래 건수, 점 색은 최근 6개월 ㎡당 시세 등락(빨강 상승, 파랑 하락)이다." }));
     var top = rs.filter(function (r) { return r.ppp_yoy !== null && r.ppp_yoy !== undefined; })
       .sort(function (a, b) { return b.ppp_yoy - a.ppp_yoy; }).slice(0, 5);
     if (top.length) {
@@ -565,6 +594,10 @@
     var p = panel();
     p.appendChild(h("h3", { class: "apt-m-h" }, [c.name + " ", h("span", { class: "apt-grade", "data-g": c.grade ? Math.floor(c.grade) : "", text: c.grade ? gradeText(c.grade) : "미정" })]));
     p.appendChild(h("p", { class: "ru-muted", text: place(c.sgg, c.umd) + (c.built ? " · " + c.built + "년 준공" : "") + (c.hh ? " · " + c.hh.toLocaleString("ko-KR") + "세대" : "") + (M.bench[c.id] ? " · 기준 단지" : "") }));
+    var ch = M.change[c.id] || cxChange(c), cw = chWindows();
+    p.appendChild(h("p", { class: "apt-m-chline" }, [h("span", { class: "apt-m-dot apt-m-ch-" + chKey(ch.v) }),
+      ch.v === null ? "시세 등락 판단 보류: 최근 6개월 " + ch.rn + "건, 그 전 6개월 " + ch.pn + "건으로 거래가 적다(각각 " + CH_MIN + "건 이상일 때 계산)."
+        : "㎡당 시세 " + pct(ch.v, true) + " (" + cw.recent + " " + ch.rn + "건, " + cw.prev + " " + ch.pn + "건 비교)"]));
     var tabs = h("div", { class: "apt-tabs apt-m-tabs", role: "group", "aria-label": "평형" });
     c.sizes.forEach(function (s2) {
       var b = h("button", { type: "button", class: "apt-m-chip" + (s2 === z ? " apt-m-chip-on" : ""), "aria-pressed": s2 === z ? "true" : "false", text: s2.area + "㎡" });
