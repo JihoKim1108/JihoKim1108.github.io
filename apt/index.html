@@ -69,7 +69,7 @@
 
   <section class="ru-section apt-first" id="nation" aria-labelledby="nation-title">
     <h2 class="ru-h2" id="nation-title">수도권 급지 지도</h2>
-    <p class="ru-section-lead">서울·인천·경기 시군구를 지표별 색으로 칠했다. 급지를 고른 채 확대하면 동마다 급지가 칠해진다. 지역을 누르면 평당가와 거래량의 월별 추이가, 확대해서 단지 점을 누르면 그 단지의 실거래 추이와 최근 거래가 나온다.</p>
+    <p class="ru-section-lead">서울·인천·경기 시군구를 지표별 색으로 칠했다. 급지를 고른 채 확대하면 동마다 급지가 칠해지고, 더 확대하면 도로·지명 배경 지도가 함께 나온다. 구·동·단지 이름으로 검색해 바로 옮겨 갈 수도 있다. 지역을 누르면 평당가와 거래량의 월별 추이가, 확대해서 단지 점을 누르면 그 단지의 실거래 추이와 최근 거래가 나온다.</p>
     <div class="apt-m-controls">
       <div class="apt-tabs" role="radiogroup" aria-label="지도 색 기준">
         <label><input type="radio" name="mapMetric" value="grade" checked> 급지</label>
@@ -78,6 +78,10 @@
         <label><input type="radio" name="mapMetric" value="voly"> 거래량 1년 변화</label>
       </div>
       <div class="apt-m-views">
+        <div class="apt-m-search">
+          <input id="apt-map-q" type="search" placeholder="구·동·단지 검색" autocomplete="off" spellcheck="false" aria-label="지도에서 구·동·단지 검색" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="apt-map-hits">
+          <ul id="apt-map-hits" class="apt-m-hits" role="listbox" aria-label="검색 결과" hidden></ul>
+        </div>
         <button type="button" class="ru-btn apt-mini" data-map-view="all">수도권</button>
         <button type="button" class="ru-btn apt-mini" data-map-view="seoul">서울</button>
         <button type="button" class="ru-btn apt-mini" data-map-view="south">강남·분당·수지</button>

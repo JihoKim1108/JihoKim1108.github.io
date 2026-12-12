@@ -1,4 +1,4 @@
-/* 수도권 급지 지도. Leaflet(배경 타일 없음) + 통계청 SGIS 행정경계(admdongkor 가공본).
+/* 수도권 급지 지도. Leaflet + 통계청 SGIS 행정경계(admdongkor 가공본). 확대하면 CARTO 배경 지도(OpenStreetMap)를 깐다.
    app.js가 데이터를 다 불러오면 보내는 "apt:data" 이벤트를 받아 그린다. 값은 전부 textContent로 넣는다. */
 (function () {
   "use strict";
@@ -118,13 +118,23 @@
   function build() {
     var L = window.L, el = $("apt-map");
     if (!L || !el) { if (el) el.textContent = "지도 라이브러리를 불러오지 못했다."; return; }
-    M.map = L.map(el, { zoomSnap: 0.5, minZoom: 8, maxZoom: 15, maxBounds: [[36.4, 125.4], [38.7, 128.4]], attributionControl: true, preferCanvas: false, scrollWheelZoom: false })
+    M.map = L.map(el, { zoomSnap: 0.5, minZoom: 8, maxZoom: 17, maxBounds: [[36.4, 125.4], [38.7, 128.4]], attributionControl: true, preferCanvas: false, scrollWheelZoom: false })
       .fitBounds(CAPITAL, { padding: [8, 8] });
     // 페이지를 스크롤하다 지도에 걸리지 않게, 지도를 한 번 누른 뒤에만 휠 확대를 켠다.
     M.map.on("click focus", function () { M.map.scrollWheelZoom.enable(); });
     M.map.on("mouseout blur", function () { M.map.scrollWheelZoom.disable(); });
     M.map.attributionControl.setPrefix(false);
     M.map.attributionControl.addAttribution("경계: 통계청 SGIS(공공누리 1유형), 가공 vuski/admdongkor(CC BY 4.0) · 지도: Leaflet");
+    // 배경 지도(도로·지명): 키 없이 쓰는 CARTO 타일. 확대했을 때만 깔고, 지명은 색 위에 따로 얹는다.
+    var dark = document.documentElement.getAttribute("data-theme") === "dark" ||
+      (document.documentElement.getAttribute("data-theme") !== "light" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    var tbase = "https://{s}.basemaps.cartocdn.com/" + (dark ? "dark" : "light");
+    M.map.createPane("aptLabels");
+    M.map.getPane("aptLabels").style.zIndex = 450;
+    M.map.getPane("aptLabels").style.pointerEvents = "none";
+    var tattr = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 기여자 &copy; <a href="https://carto.com/attributions">CARTO</a>';
+    M.tiles = L.tileLayer(tbase + "_nolabels/{z}/{x}/{y}{r}.png", { subdomains: "abcd", maxZoom: 19, attribution: tattr });
+    M.tileLabels = L.tileLayer(tbase + "_only_labels/{z}/{x}/{y}{r}.png", { subdomains: "abcd", maxZoom: 19, pane: "aptLabels" });
 
     M.sgg = L.geoJSON(M.geo.sgg, {
       style: function () { return { weight: 0.6, fillOpacity: 1 }; },
@@ -176,7 +186,7 @@
       var m = L.circleMarker(ll, { radius: Math.max(5, Math.min(14, 3 + Math.sqrt(n) * 1.3)), weight: M.bench[c.id] ? 3 : 1.5,
         className: "apt-m-cx apt-m-b" + (c.grade ? gbucket(c.grade) : "x") + (M.bench[c.id] ? " apt-m-bench" : ""), fillOpacity: 1 });
       var z = c.sizes.filter(function (z) { return z.area >= 80 && z.area <= 90; })[0] || c.sizes[c.sizes.length - 1];
-      m.bindTooltip(c.name + " · " + z.area + "㎡ " + won(z.med) + (M.bench[c.id] ? " · 기준 단지" : ""), { className: "apt-m-tip" });
+      m.bindTooltip(c.name + (c.hh ? " (" + c.hh.toLocaleString("ko-KR") + "세대)" : "") + " · " + z.area + "㎡ " + won(z.med) + (M.bench[c.id] ? " · 기준 단지" : ""), { className: "apt-m-tip" });
       m.on("click", function () { selectComplex(c.id); });
       m.addTo(M.cx);
       M.markers[c.id] = m;
@@ -195,11 +205,15 @@
     });
 
     function zoomLayers() {
-      var z = M.map.getZoom();
+      var z = M.map.getZoom(), detail = z >= 11;
       // 동 단위 급지는 급지 지표를 볼 때만 겹친다(다른 지표는 구 단위로만 모은다).
       toggle(M.dong, M.metric === "grade" && z >= 10.5);
       toggle(M.cx, z >= 10);
-      toggle(M.labels, z >= 9.5 && z < 12);
+      toggle(M.labels, z >= 9.5 && !detail);
+      // 확대하면 배경 지도를 깔고 색을 옅게 해 도로·지명이 비치게 한다.
+      toggle(M.tiles, detail);
+      toggle(M.tileLabels, detail);
+      el.classList.toggle("apt-m-detail", detail);
     }
     function toggle(layer, on) { if (on && !M.map.hasLayer(layer)) layer.addTo(M.map); else if (!on && M.map.hasLayer(layer)) M.map.removeLayer(layer); }
     M.zoomLayers = zoomLayers;
@@ -317,7 +331,7 @@
       })));
     }
     if (!r) {
-      p.appendChild(h("p", { class: "ru-muted", text: "이 지역은 아직 수집하지 않는다. apt/data/config.json의 map_regions에 코드(" + code + ")를 넣으면 다음 갱신부터 지표가 생긴다." }));
+      p.appendChild(h("p", { class: "ru-muted", text: "이 지역은 아직 실거래 지표가 없다. 다음 데이터 갱신(매주 토요일)에 채워진다." }));
       return;
     }
     p.appendChild(h("div", { class: "apt-m-stats" }, [
@@ -361,7 +375,7 @@
     var z = c.sizes.filter(function (s2) { return s2.area === area; })[0] || c.sizes.filter(function (s2) { return s2.area >= 80 && s2.area <= 90; })[0] || c.sizes[c.sizes.length - 1];
     var p = panel();
     p.appendChild(h("h3", { class: "apt-m-h" }, [c.name + " ", h("span", { class: "apt-grade", "data-g": c.grade ? Math.floor(c.grade) : "", text: c.grade ? gradeText(c.grade) : "미정" })]));
-    p.appendChild(h("p", { class: "ru-muted", text: place(c.sgg, c.umd) + (c.built ? " · " + c.built + "년 준공" : "") + (M.bench[c.id] ? " · 기준 단지" : "") }));
+    p.appendChild(h("p", { class: "ru-muted", text: place(c.sgg, c.umd) + (c.built ? " · " + c.built + "년 준공" : "") + (c.hh ? " · " + c.hh.toLocaleString("ko-KR") + "세대" : "") + (M.bench[c.id] ? " · 기준 단지" : "") }));
     var tabs = h("div", { class: "apt-tabs apt-m-tabs", role: "group", "aria-label": "평형" });
     c.sizes.forEach(function (s2) {
       var b = h("button", { type: "button", class: "apt-m-chip" + (s2 === z ? " apt-m-chip-on" : ""), "aria-pressed": s2 === z ? "true" : "false", text: s2.area + "㎡" });
@@ -397,12 +411,78 @@
     p.appendChild(h("p", { class: "apt-m-note", text: "지도의 점은 동 중심 근처에 놓았다. 정확한 단지 위치가 아니다." }));
   }
 
+  /* ── 검색: 페이지에 있는 시군구·행정동·단지 이름 ─────────── */
+  function nrm(t) { return String(t || "").replace(/\s+/g, "").toLowerCase(); }
+  function buildIndex() {
+    var idx = [];
+    Object.keys(M.names).forEach(function (code) {
+      if (!M.sggCenter[code]) return;
+      idx.push({ kind: "지역", label: M.names[code], sub: "", key: nrm(M.names[code]) + "|" + nrm(gu(code)), go: function () { selectRegion(code); fitCodes([code]); } });
+    });
+    M.dong.eachLayer(function (l) {
+      var pr = l.feature.properties, nm = pr.adm_nm.split(" ").pop(), sgg = pr.sgg;
+      idx.push({ kind: "동", label: place(sgg, nm), sub: "", key: nrm(nm) + "|" + nrm(place(sgg, nm)),
+        go: function () {
+          if (M.metric !== "grade") { var r = document.querySelector('input[name="mapMetric"][value="grade"]'); if (r) { r.checked = true; M.metric = "grade"; restyle(); } }
+          M.map.fitBounds(l.getBounds(), { padding: [24, 24], maxZoom: 14 });
+          selectRegion(sgg);
+        } });
+    });
+    M.S.market.complexes.forEach(function (c) {
+      idx.push({ kind: "단지", label: c.name, sub: place(c.sgg, c.umd) + (c.hh ? " · " + c.hh.toLocaleString("ko-KR") + "세대" : ""), key: nrm(c.name), n: tot(c),
+        go: function () { selectComplex(c.id, true); } });
+    });
+    M.index = idx;
+  }
+  function searchHits(q) {
+    var k = nrm(q);
+    if (!k) return [];
+    var rank = { "지역": 0, "동": 1, "단지": 2 };
+    return M.index.filter(function (x) { return x.key.indexOf(k) >= 0; })
+      .map(function (x) { return { x: x, s: (x.key.indexOf(k) === 0 ? 0 : 10) + rank[x.kind] }; })
+      .sort(function (a, b) { return a.s - b.s || (b.x.n || 0) - (a.x.n || 0) || (a.x.label < b.x.label ? -1 : 1); })
+      .slice(0, 8).map(function (y) { return y.x; });
+  }
+  function bindSearch() {
+    var q = $("apt-map-q"), list = $("apt-map-hits");
+    if (!q || !list) return;
+    buildIndex();
+    var hits = [], on = -1;
+    function close() { list.hidden = true; q.setAttribute("aria-expanded", "false"); q.removeAttribute("aria-activedescendant"); on = -1; }
+    function pick(x) { if (!x) return; q.value = x.label; close(); x.go(); }
+    function mark() {
+      Array.prototype.forEach.call(list.children, function (li, i) { li.setAttribute("aria-selected", i === on ? "true" : "false"); });
+      if (on >= 0) q.setAttribute("aria-activedescendant", "apt-map-hit-" + on); else q.removeAttribute("aria-activedescendant");
+    }
+    function show() {
+      hits = searchHits(q.value); on = -1; clear(list);
+      if (!q.value.trim()) { close(); return; }
+      if (!hits.length) list.appendChild(h("li", { class: "apt-m-hit-none", text: "맞는 지역·동·단지가 없다" }));
+      hits.forEach(function (x, i) {
+        var li = h("li", { id: "apt-map-hit-" + i, role: "option", class: "apt-m-hit", "aria-selected": "false" },
+          [h("span", { class: "apt-m-hit-kind", text: x.kind }), h("span", { class: "apt-m-hit-name", text: x.label }), x.sub ? h("span", { class: "apt-m-hit-sub", text: x.sub }) : null]);
+        li.addEventListener("mousedown", function (e) { e.preventDefault(); pick(x); });
+        list.appendChild(li);
+      });
+      list.hidden = false; q.setAttribute("aria-expanded", "true");
+    }
+    q.addEventListener("input", show);
+    q.addEventListener("focus", function () { if (q.value.trim()) show(); });
+    q.addEventListener("blur", function () { setTimeout(close, 100); });
+    q.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowDown" && hits.length) { on = (on + 1) % hits.length; mark(); e.preventDefault(); }
+      else if (e.key === "ArrowUp" && hits.length) { on = (on - 1 + hits.length) % hits.length; mark(); e.preventDefault(); }
+      else if (e.key === "Enter") { pick(hits[on >= 0 ? on : 0]); e.preventDefault(); }
+      else if (e.key === "Escape") { close(); }
+    });
+  }
+
   /* ── 시작 ───────────────────────────────────────────── */
   function start(S) {
     if (M.S || !$("apt-map")) return;
     prepare(S);
     Promise.all([getGeo("sgg.json"), getGeo("sido.json"), getGeo("dong.json")])
-      .then(function (g) { M.geo = { sgg: g[0], sido: g[1], dong: g[2] }; build(); bindControls(); })
+      .then(function (g) { M.geo = { sgg: g[0], sido: g[1], dong: g[2] }; build(); bindControls(); bindSearch(); })
       .catch(function (e) { if (window.console) console.error(e); $("apt-map").textContent = "지도를 그리지 못했다: " + (e.message || e); });
   }
   if (window.AptData) start(window.AptData);

@@ -31,6 +31,10 @@ KST = dt.timezone(dt.timedelta(hours=9))
 
 TRADE_URL = "https://apis.data.go.kr/1613000/RTMSDataSvcAptTradeDev/getRTMSDataSvcAptTradeDev"
 RENT_URL = "https://apis.data.go.kr/1613000/RTMSDataSvcAptRent/getRTMSDataSvcAptRent"
+# 공동주택 단지 목록·기본 정보(세대수). 같은 인증키로 부르되 공공데이터포털에서 두 API를 각각 활용신청해야 한다.
+KAPT_LIST_URL = "https://apis.data.go.kr/1613000/AptListService4/getSigunguAptList4"
+KAPT_INFO_URL = "https://apis.data.go.kr/1613000/AptBasisInfoServiceV5/getAphusBassInfoV5"
+KAPT = DATA / "kapt.json"
 OK_CODES = {"00", "000"}
 
 # 새 영문 태그 → 예전 한글 태그 (둘 다 읽는다)
@@ -144,6 +148,159 @@ def fetch_region(key: str, sgg: str, trade_months: list[str], rent_months: list[
     for ym in rent_months:
         rents += [t for t in (parse_rent(i, sgg) for i in fetch_month(sess, RENT_URL, key, sgg, ym)) if t]
     return trades, rents
+
+
+# ── 행정구역 분할 ────────────────────────────────────────
+def dkey(n: str) -> str:
+    """법정동·행정동 이름을 같은 열쇠로(apt/map.js dkey와 같은 규칙): 마전동 → 마전, 금호동4가 → 금호."""
+    k = re.sub(r"\d+", "", n or "").replace("제", "")
+    k = re.sub(r"(가동|동가|동|가)$", "", k)
+    k = re.sub(r"동$", "", k)
+    return re.sub(r"(.)본$", r"\1", k)
+
+
+def geo_dong_keys() -> dict[str, list[str]]:
+    """행정동 경계(apt/data/geo/dong.json)에서 시군구별 행정동 열쇠 목록."""
+    f = DATA / "geo" / "dong.json"
+    out: dict[str, list[str]] = {}
+    if not f.exists():
+        return out
+    for ft in json.loads(f.read_text(encoding="utf-8")).get("features", []):
+        pr = ft.get("properties", {})
+        out.setdefault(pr.get("sgg", ""), []).append(dkey(str(pr.get("adm_nm", "")).split(" ")[-1]))
+    return out
+
+
+def assign_split(old: list[dict], new: list[dict], cands: list[str], geo: dict[str, list[str]] | None = None) -> tuple[list[dict], int]:
+    """옛 시군구 코드로 신고된 거래를 새 시군구로 옮긴다.
+    같은 법정동이 새 코드에서 거래된 곳을 먼저 따르고, 없으면 행정동 이름으로 맞춘다.
+    어느 쪽으로도 정할 수 없으면 버리고 그 건수를 돌려준다. 새 코드 쪽에 이미 있는 같은 거래는 넣지 않는다."""
+    seen = {(t["umd"], t["name"], t["area"], t.get("floor"), t["date"], t["price"]) for t in new}
+    by_umd: dict[str, set[str]] = {}
+    for t in new:
+        if t["sgg"] in cands:
+            by_umd.setdefault(t["umd"], set()).add(t["sgg"])
+    geo = geo or {}
+    out, dropped = [], 0
+    for t in old:
+        if (t["umd"], t["name"], t["area"], t.get("floor"), t["date"], t["price"]) in seen:
+            continue
+        hit = by_umd.get(t["umd"], set())
+        if len(hit) != 1:
+            k = dkey(t["umd"])
+            hit = {c for c in cands if k and any(k in g or g in k for g in geo.get(c, []) if g)}
+        if len(hit) == 1:
+            out.append(dict(t, sgg=next(iter(hit))))
+        elif len(cands) == 1:
+            out.append(dict(t, sgg=cands[0]))
+        else:
+            dropped += 1
+    return out, dropped
+
+
+# ── 세대수(공동주택 단지 정보) ─────────────────────────────
+def kapt_items(text: str) -> list[dict]:
+    """K-apt API 응답(JSON 또는 XML)에서 item 목록을 꺼낸다. 오류 응답이면 RuntimeError."""
+    t = text.strip()
+    if t.startswith("{"):
+        d = json.loads(t)
+        body = d.get("response", d)
+        code = str(body.get("header", {}).get("resultCode", "00"))
+        if code not in OK_CODES:
+            raise RuntimeError(f"API 오류 {code}: {body.get('header', {}).get('resultMsg', '')}")
+        b = body.get("body", {}) or {}
+        items = b.get("items") or b.get("item") or []
+        if isinstance(items, dict):
+            items = items.get("item", items)
+        if isinstance(items, dict):
+            items = [items]
+        return [i for i in (items or []) if isinstance(i, dict)]
+    root = ET.fromstring(t)
+    if root.tag == "OpenAPI_ServiceResponse":
+        raise RuntimeError("API 게이트웨이 오류: " + (root.findtext(".//returnAuthMsg") or "알 수 없음"))
+    code = (root.findtext(".//resultCode") or "00").strip()
+    if code not in OK_CODES:
+        raise RuntimeError(f"API 오류 {code}: {(root.findtext('.//resultMsg') or '').strip()}")
+    found = root.findall(".//items/item") or ([root.find(".//item")] if root.find(".//item") is not None else [])
+    if not found and root.find(".//body/item") is not None:
+        found = [root.find(".//body/item")]
+    return [{c.tag: (c.text or "").strip() for c in i} for i in found]
+
+
+def kapt_get(sess: requests.Session, url: str, params: dict) -> list[dict]:
+    last = None
+    for attempt in range(3):
+        try:
+            r = sess.get(url, params=params, timeout=30)
+            r.raise_for_status()
+            return kapt_items(r.text)
+        except RuntimeError:
+            raise
+        except Exception as e:  # noqa: BLE001
+            last = e
+            time.sleep(2 * (attempt + 1))
+    raise RuntimeError(str(last))
+
+
+def kapt_match(c: dict, lst: list[dict]) -> list[str]:
+    """실거래 단지(c)에 맞는 K-apt 단지코드. 같은 읍면동에서 이름(공백 무시)이 같거나 서로 포함하면 같은 단지로 본다.
+    여럿이 맞으면 이름이 같은 쪽만, 그래도 여럿이면(1·2단지를 합친 단지) 전부 돌려준다."""
+    n = norm(c["name"]).replace("아파트", "")
+    if not n:
+        return []
+    same = [x for x in lst if not x.get("umd") or x.get("umd") == c["umd"]]
+    exact = [x["code"] for x in same if x["n"] == n]
+    if exact:
+        return exact
+    # 한쪽이 다른 쪽에 들어 있고 길이가 비슷할 때만(‘래미안’ 같은 브랜드 이름만으로는 맞추지 않는다)
+    part = [x for x in same if min(len(x["n"]), len(n)) >= 3 and (n in x["n"] or x["n"] in n)
+            and min(len(x["n"]), len(n)) / max(len(x["n"]), len(n)) >= 0.6]
+    return [x["code"] for x in part]
+
+
+def attach_households(key: str, complexes: list[dict], warnings: list[str]) -> None:
+    """단지에 세대수(hh)를 붙인다. 단지코드별 세대수는 apt/data/kapt.json에 모아 두고 새 단지만 부른다."""
+    cache = json.loads(KAPT.read_text(encoding="utf-8")) if KAPT.exists() else {}
+    info = cache.setdefault("info", {})
+    sess = requests.Session()
+    lists: dict[str, list[dict]] = {}
+    try:
+        for sgg in sorted({c["sgg"] for c in complexes}):
+            rows, page = [], 1
+            while True:
+                got = kapt_get(sess, KAPT_LIST_URL, {"serviceKey": key, "sigunguCode": sgg, "pageNo": page, "numOfRows": 1000, "_type": "json"})
+                rows += got
+                if len(got) < 1000:
+                    break
+                page += 1
+            lists[sgg] = [{"code": r.get("kaptCode", ""), "n": norm(r.get("kaptName", "")).replace("아파트", ""),
+                           "umd": (r.get("as3") or "").strip()} for r in rows if r.get("kaptCode")]
+    except Exception as e:  # noqa: BLE001
+        warnings.append(f"세대수: 단지 목록을 받지 못해 지난 값만 쓴다 ({e})")
+        lists = {}
+    calls, failed = 0, 0
+    for c in complexes:
+        codes = kapt_match(c, lists.get(c["sgg"], [])) if lists else cache.get("match", {}).get(c["id"], [])
+        if lists:
+            cache.setdefault("match", {})[c["id"]] = codes
+        hh = 0
+        for k in codes:
+            if k not in info and failed < 5:
+                try:
+                    it = kapt_get(sess, KAPT_INFO_URL, {"serviceKey": key, "kaptCode": k, "_type": "json"})
+                    calls += 1
+                    d = it[0] if it else {}
+                    info[k] = {"hh": to_int(d.get("kaptdaCnt")) or to_int(d.get("hoCnt")), "dong": to_int(d.get("kaptDongCnt")),
+                               "used": (d.get("kaptUsedate") or "")[:8]}
+                except Exception as e:  # noqa: BLE001
+                    failed += 1
+                    if failed == 5:
+                        warnings.append(f"세대수: 단지 기본 정보 조회가 계속 실패해 멈췄다 ({e})")
+            hh += (info.get(k) or {}).get("hh") or 0
+        if hh:
+            c["hh"] = hh
+    KAPT.write_text(json.dumps(cache, ensure_ascii=False, separators=(",", ":"), sort_keys=True), encoding="utf-8")
+    print(f"세대수: {sum(1 for c in complexes if c.get('hh'))}/{len(complexes)}개 단지, 새로 부른 기본 정보 {calls}건")
 
 
 # ── aggregate ────────────────────────────────────────────
@@ -412,6 +569,23 @@ def main(argv: list[str]) -> int:
         if not ok_codes:
             print("모든 지역 수집 실패. 기존 파일을 바꾸지 않는다.", file=sys.stderr)
             return 1
+        # 나뉜 행정구역: 옛 코드로 신고된 거래(분할 전 몇 달)를 새 시군구로 옮긴다.
+        split = {k: v for k, v in cfg.get("lawd_split", {}).items() if not k.startswith("_")}
+        geo = geo_dong_keys() if split else {}
+        for oldc, cands in split.items():
+            cands = [c for c in cands if c in ok_codes]
+            if not cands:
+                continue
+            try:
+                ot, _ = fetch_region(key, oldc, trade_months, [])
+            except Exception as e:  # noqa: BLE001
+                warnings.append(f"{oldc}(옛 코드) 수집 실패: {e}")
+                continue
+            moved, dropped = assign_split(ot, [t for t in trades if t["sgg"] in cands], cands, geo)
+            trades += moved
+            print(f"{oldc}(옛 코드): {len(ot)}건 중 {len(moved)}건을 {','.join(cands)}로 옮김, {dropped}건 버림")
+            if dropped:
+                warnings.append(f"{oldc}(옛 코드) 거래 {dropped}건은 새 시군구를 정하지 못해 뺐다")
 
     agg = aggregate(trades, rents, end_ym, cfg, ok_codes, [c for c in ok_codes if c in detail_codes])
     prev = load_existing()
@@ -422,6 +596,8 @@ def main(argv: list[str]) -> int:
         for label, k in prev.get("benchmarks", {}).items():
             if label not in agg["benchmarks"] and k.split("|")[0] in stale:
                 agg["benchmarks"][label] = k
+    if not a.sample:
+        attach_households(key, agg["complexes"], warnings)
     names = {r["code"]: r["name"] for r in cfg.get("map_regions", []) + cfg["regions"]}
     for r in agg["regions"]:
         r["name"] = names.get(r["code"], r["code"])
