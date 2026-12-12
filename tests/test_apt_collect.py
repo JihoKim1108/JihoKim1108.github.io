@@ -113,3 +113,23 @@ def test_kapt_parse_and_match():
     lst = [{"code": "A1", "n": "마포래미안푸르지오", "umd": "아현동"}, {"code": "A3", "n": "래미안", "umd": "공덕동"}]
     assert ac.kapt_match({"name": "마포 래미안푸르지오", "umd": "아현동"}, lst) == ["A1"]
     assert ac.kapt_match({"name": "마포래미안푸르지오", "umd": "공덕동"}, lst) == []
+
+
+def test_attach_households_caps_new_calls(tmp_path, monkeypatch):
+    monkeypatch.setattr(ac, "KAPT", tmp_path / "kapt.json")
+    lst = [{"kaptCode": f"K{i}", "kaptName": f"단지{i}호", "as3": "아현동"} for i in range(3)]
+    seen = []
+
+    def fake_get(sess, url, params):
+        if url == ac.KAPT_LIST_URL:
+            return lst
+        seen.append(params["kaptCode"])
+        return [{"kaptdaCnt": "100"}]
+
+    monkeypatch.setattr(ac, "kapt_get", fake_get)
+    cx = [{"id": str(i), "sgg": "11440", "name": f"단지{i}호", "umd": "아현동", "sizes": [{"n24": i}]} for i in range(3)]
+    warn = []
+    ac.attach_households("k", cx, warn, max_new=2)
+    assert seen == ["K2", "K1"]          # 거래 많은 단지부터
+    assert [c.get("hh") for c in cx] == [None, 100, 100]
+    assert any("다음 실행" in w for w in warn)
