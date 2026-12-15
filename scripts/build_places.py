@@ -7,6 +7,8 @@
   q=2 : 한쪽 이름이 다른 쪽을 품는다(동 이름을 뺀 3글자 이상) — 가장 가까운 것
 동 밖 후보는 흔한 이름이 이웃 동의 다른 단지일 수 있어 가까운 것만 받는다(아래 거리 기준).
 못 찾은 단지는 places.json에 넣지 않는다. 지도는 그런 단지를 동 중심 둘레의 점선 점(위치 근사)으로 그린다.
+이름이 같은(q=3) 단지는 그 OSM 단지 경계(주거지역) 하나, 또는 같은 이름 아파트 건물들의 OSM 번호를 o에 적는다.
+한 OSM 도형이 두 단지에 걸리면 1대1이 아니라서 둘 다 뺀다. build_shapes.py가 이 번호로 윤곽을 받아 shapes.json을 만든다.
 
   python3 scripts/build_places.py            # places.json 만들기
   python3 scripts/build_places.py --check 11170|서빙고동|신동아
@@ -170,7 +172,7 @@ def build(check: str | None = None) -> dict:
                 by_sgg[code].append({"name": name, "ll": (lat, lng), "kind": kind, "keys": osm_keys(name, alt, kind), "id": oid})
                 break
 
-    out, stats, debug = {}, defaultdict(int), {}
+    out, stats, debug, oids = {}, defaultdict(int), {}, {}
     for c in market["complexes"]:
         cid, code = c["id"], c["sgg"]
         hk = code + "|" + dkey(c["umd"])
@@ -227,13 +229,27 @@ def build(check: str | None = None) -> dict:
         else:
             ll = (sum(p[0] for p in group) / len(group), sum(p[1] for p in group) / len(group))
         out[cid] = [round(ll[0], 5), round(ll[1], 5), best[0]]
+        if best[0] == 3:
+            if best[2]:  # 단지 경계(주거지역) 도형 하나
+                ids = [best[4]["id"]] if best[4]["id"][0] in "wr" else []
+            else:        # 같은 이름 아파트 건물들
+                ids = sorted({x[4]["id"] for x in cands if x[0] == 3 and not x[2] and x[4]["id"][0] in "wr"
+                              and hav(x[4]["ll"], best[4]["ll"]) <= CLUSTER_M})
+            if ids:
+                oids[cid] = ids
         debug[cid] = (best[4]["name"], int(-best[3]), best[1], len(group))
         stats[f"q{best[0]}"] += 1
+    # 1대1: 같은 OSM 도형이 여러 단지에 걸리면 어느 단지 것인지 모르므로 모두 뺀다.
+    owners = defaultdict(set)
+    for cid, ids in oids.items():
+        for i in ids:
+            owners[i].add(cid)
+    oids = {cid: ids for cid, ids in oids.items() if all(len(owners[i]) == 1 for i in ids)}
     total = len(market["complexes"])
     meta = {"source": "© OpenStreetMap contributors (ODbL), 단지 이름으로 맞춤", "osm_fetched": osm.get("fetched"),
-            "total": total, "matched": len(out), "exact": stats["q3"], "partial": stats["q2"]}
+            "total": total, "matched": len(out), "exact": stats["q3"], "partial": stats["q2"], "outline_ids": len(oids)}
     print(json.dumps(meta, ensure_ascii=False), file=sys.stderr)
-    return {"meta": meta, "p": out, "_debug": debug}
+    return {"meta": meta, "p": out, "o": oids, "_debug": debug}
 
 
 def main() -> None:

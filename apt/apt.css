@@ -259,3 +259,7 @@ path.apt-m-hover { stroke: var(--ru-text); fill: none; stroke-linejoin: round; }
 .apt-hov-row strong { margin-left: auto; padding-left: 10px; font-variant-numeric: tabular-nums; }
 .apt-hov-sw { display: inline-block; width: 10px; height: 4px; border-radius: 2px; background: var(--c, var(--ru-chart-base)); }
 .apt-hov-sw.apt-m-sw-bar { height: 8px; opacity: .55; }
+/* 실제 단지 윤곽(OSM 단지 경계·건물): 점과 같은 등락 색, 경계선은 조금 더 또렷하게 */
+path.apt-m-cx.apt-m-shape { stroke-opacity: .95; stroke-linejoin: round; }
+path.apt-m-cx.apt-m-shape:hover { stroke-width: 3; }
+.apt-m-dot.apt-m-dot-shape { border-radius: 2px; }
