@@ -28,3 +28,26 @@ def test_dkey_matches_map_js():
     assert bp.dkey("상도1동") == "상도"
     assert bp.dkey("원효로4가") == "원효로"
     assert bp.hkey("11620", "낙성대동") == "11620|봉천"
+
+
+import build_shapes as bs  # noqa: E402
+
+
+def test_stitch_joins_relation_pieces_into_one_ring():
+    a = [[0, 0], [0, 1], [1, 1]]
+    b = [[0, 0], [1, 0], [1, 1]]  # 거꾸로 이어 붙여야 하는 조각
+    rings = bs.stitch([a, b])
+    assert len(rings) == 1 and rings[0][0] == rings[0][-1] and len(rings[0]) == 5
+
+
+def test_parse_keeps_only_closed_ways():
+    els = [{"type": "way", "id": 1, "geometry": [{"lat": 0, "lon": 0}, {"lat": 0, "lon": 1}, {"lat": 1, "lon": 1}, {"lat": 0, "lon": 0}]},
+           {"type": "way", "id": 2, "geometry": [{"lat": 0, "lon": 0}, {"lat": 0, "lon": 1}]}]
+    got = bs.parse(els)
+    assert len(got["w1"]) == 1 and got["w2"] == []
+
+
+def test_simplify_drops_points_on_a_straight_edge():
+    ring = [[37.5, 127.0], [37.5, 127.0005], [37.5, 127.001], [37.501, 127.001], [37.501, 127.0], [37.5, 127.0]]
+    out = bs.simplify(ring)
+    assert [37.5, 127.0005] not in out and out[0] == out[-1]

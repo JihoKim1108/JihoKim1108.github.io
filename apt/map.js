@@ -7,6 +7,7 @@
   var GEO = "/apt/data/geo/";
   // 수도권 본토 범위(서해 섬은 빼고 맞춘다).
   var CAPITAL = [[36.9, 126.35], [38.3, 127.85]];
+  var SHAPE_Z = 14; // 이 확대 단계부터 윤곽이 있는 단지를 점 대신 실제 단지 윤곽으로 그린다
   var C = window.AptCalc;
   var M = { S: null, map: null, sgg: null, dong: null, cx: null, labels: null, metric: "grade", region: {}, sel: null, geo: {}, show: { lines: true, biz: true, fill: true } };
 
@@ -397,8 +398,12 @@
     });
     M.sggCenter = {};
     M.sgg.eachLayer(function (l) { M.sggCenter[l.feature.properties.sgg] = mainCenter(l); });
-    M.cx = L.layerGroup();
+    M.cx = L.layerGroup();      // 윤곽이 없는 단지의 점
+    M.cxDot = L.layerGroup();   // 윤곽이 있는 단지: 멀리서 볼 때의 점
+    M.cxShape = L.layerGroup(); // 윤곽이 있는 단지: 확대했을 때의 실제 단지 윤곽
     M.markers = {};
+    M.outlined = 0;
+    var SH = (M.shapes && M.shapes.s) || {};
     M.change = {};
     var PL = (M.places && M.places.p) || {};
     M.approx = 0;
@@ -422,8 +427,17 @@
       var z = c.sizes.filter(function (z) { return z.area >= 80 && z.area <= 90; })[0] || c.sizes[c.sizes.length - 1];
       m.bindTooltip(c.name + (c.hh ? " (" + c.hh.toLocaleString("ko-KR") + "세대)" : "") + " · " + z.area + "㎡ " + won(z.med) + " · " + chText(ch) + (M.bench[c.id] ? " · 기준 단지" : "") + (approx ? " · 위치 근사(동 안 어딘가)" : ""), { className: "apt-m-tip" });
       m.on("click", function () { selectComplex(c.id); });
-      m.addTo(M.cx);
       M.markers[c.id] = m;
+      // 이름이 1대1로 맞아 OSM 단지 경계(또는 그 단지 건물들)가 있으면, 확대했을 때 점 대신 그 윤곽을 그린다.
+      if (!approx && SH[c.id]) {
+        var poly = L.polygon(SH[c.id], { pane: "aptPoints", weight: M.bench[c.id] ? 2.6 : 1.4, fillOpacity: 0.6,
+          className: "apt-m-cx apt-m-shape apt-m-ch-" + chKey(ch.v) + (M.bench[c.id] ? " apt-m-bench" : "") });
+        poly.bindTooltip(m.getTooltip().getContent(), { className: "apt-m-tip", sticky: true });
+        poly.on("click", function () { selectComplex(c.id); });
+        poly.addTo(M.cxShape);
+        m.addTo(M.cxDot);
+        M.outlined++;
+      } else m.addTo(M.cx);
     });
 
     buildLines();
@@ -471,6 +485,8 @@
       toggle(M.dong, M.metric === "grade" && z >= 10.5);
       toggle(M.stations, z >= 11.5);
       toggle(M.cx, z >= 10);
+      toggle(M.cxDot, z >= 10 && z < SHAPE_Z);
+      toggle(M.cxShape, z >= SHAPE_Z);
       // 단지 점이 역 점을 가리지 않게, 역 점을 맨 위로 올린다.
       if (M.map.hasLayer(M.stations)) M.stations.eachLayer(function (l) { if (l.bringToFront) l.bringToFront(); });
       M.favs.eachLayer(function (l) { if (l.bringToFront) l.bringToFront(); });
@@ -528,6 +544,8 @@
     var cxl = h("span", { class: "apt-m-legend-row" }, [h("span", { class: "apt-m-legend-title", text: "단지 점: ㎡당 시세 등락 (" + w.recent + ", 그 전 6개월 대비)" })]);
     CH_STEPS.forEach(function (x) { cxl.appendChild(h("span", { class: "apt-m-key" }, [h("span", { class: "apt-m-dot apt-m-ch-" + x[1] }), x[2]])); });
     cxl.appendChild(h("span", { class: "apt-m-key" }, [h("span", { class: "apt-m-dot apt-m-ch-x" }), "거래 적어 판단 보류"]));
+    if (M.outlined) cxl.appendChild(h("span", { class: "apt-m-key", title: "OpenStreetMap에서 이름이 1대1로 맞은 단지는 크게 확대하면 점 대신 실제 단지 윤곽으로 보인다" },
+      [h("span", { class: "apt-m-dot apt-m-dot-shape" }), "확대하면 실제 단지 윤곽 (" + M.outlined.toLocaleString("ko-KR") + "곳)"]));
     if (M.approx) cxl.appendChild(h("span", { class: "apt-m-key", title: "OpenStreetMap에서 같은 이름의 단지를 찾지 못해 동 안 어딘가에 놓은 점" },
       [h("span", { class: "apt-m-dot apt-m-dot-approx" }), "점선 테두리: 위치 근사 (" + M.approx.toLocaleString("ko-KR") + "곳)"]));
     box.appendChild(cxl);
@@ -780,7 +798,7 @@
     if (!c) return;
     M.sel = { type: "complex", id: id, area: area };
     restyle();
-    if (fly && M.markers[id]) M.map.setView(M.markers[id].getLatLng(), Math.max(M.map.getZoom(), 13));
+    if (fly && M.markers[id]) M.map.setView(M.markers[id].getLatLng(), Math.max(M.map.getZoom(), M.shapes && M.shapes.s && M.shapes.s[id] ? SHAPE_Z + 0.5 : 13));
     var z = c.sizes.filter(function (s2) { return s2.area === area; })[0] || c.sizes.filter(function (s2) { return s2.area >= 80 && s2.area <= 90; })[0] || c.sizes[c.sizes.length - 1];
     var p = panel();
     p.appendChild(h("h3", { class: "apt-m-h" }, [c.name + " ", h("span", { class: "apt-grade", "data-g": c.grade ? Math.floor(c.grade) : "", text: c.grade ? gradeText(c.grade) : "미정" })]));
@@ -837,7 +855,10 @@
     }
     p.appendChild(h("div", { class: "apt-m-actions" }, actions));
     var pl = M.places && M.places.p && M.places.p[id];
-    p.appendChild(h("p", { class: "apt-m-note", text: pl
+    var shp = M.shapes && M.shapes.s && M.shapes.s[id];
+    p.appendChild(h("p", { class: "apt-m-note", text: shp
+      ? "지도의 윤곽은 OpenStreetMap에서 이름이 1대1로 맞은 이 단지의 실제 경계다(크게 확대하면 점 대신 보인다)."
+      : pl
       ? "지도의 점은 OpenStreetMap에서 같은 이름으로 찾은 단지 위치다" + (pl[2] === 2 ? "(이름 일부가 맞은 경우라 확인이 필요하다)." : ".")
       : "OpenStreetMap에서 이 단지를 찾지 못해 점을 동 안 어딘가에 놓았다. 정확한 단지 위치가 아니다." }));
   }
@@ -925,8 +946,9 @@
     // 역 자료는 없어도 지도는 그린다(교통 지표만 빈다).
     var transit = fetch("/apt/data/transit.json").then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
     var places = fetch("/apt/data/places.json").then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
-    Promise.all([getGeo("sgg.json"), getGeo("sido.json"), getGeo("dong.json"), transit, places])
-      .then(function (g) { M.geo = { sgg: g[0], sido: g[1], dong: g[2] }; M.transit = g[3]; M.places = g[4]; build(); bindControls(); bindSearch(); bindFullscreen(); })
+    var shapes = fetch("/apt/data/shapes.json").then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+    Promise.all([getGeo("sgg.json"), getGeo("sido.json"), getGeo("dong.json"), transit, places, shapes])
+      .then(function (g) { M.geo = { sgg: g[0], sido: g[1], dong: g[2] }; M.transit = g[3]; M.places = g[4]; M.shapes = g[5]; build(); bindControls(); bindSearch(); bindFullscreen(); })
       .catch(function (e) { if (window.console) console.error(e); $("apt-map").textContent = "지도를 그리지 못했다: " + (e.message || e); });
   }
   if (window.AptData) start(window.AptData);
