@@ -235,3 +235,27 @@ html.apt-m-noscroll, html.apt-m-noscroll body { overflow: hidden; }
 .apt-fav-table select { max-width: 7.5em; min-height: 34px; padding: 0 8px; border: 1px solid var(--ru-border); border-radius: 8px; background: var(--ru-surface); color: var(--ru-text); font: inherit; }
 .apt-fav-act { white-space: nowrap; }
 .apt-fav-act .ru-btn + .ru-btn { margin-left: 4px; }
+
+/* 지역 색칠 끄기: 색만 투명하게(누르기·말풍선은 그대로) */
+#apt-map.apt-m-nofill path.apt-m-sgg, #apt-map.apt-m-nofill path.apt-m-dong { fill-opacity: 0; }
+.apt-m-sw-fill { width: 14px; height: 10px; border-radius: 2px; background: color-mix(in srgb, var(--ru-chart-1) 62%, var(--ru-surface)); }
+/* 커서를 올린 구·동 경계: 밝은 테두리 위에 진한 선(별도 층이라 색·배경과 섞이지 않는다) */
+path.apt-m-hover-case { stroke: var(--ru-surface); stroke-opacity: .95; fill: none; stroke-linejoin: round; }
+path.apt-m-hover { stroke: var(--ru-text); fill: none; stroke-linejoin: round; }
+/* 평형별 시세 표 */
+.apt-m-sizes td { vertical-align: middle; }
+.apt-m-sizes .apt-m-chip { min-height: 28px; font-size: var(--ru-fs-12); }
+.apt-m-row-on td { background: var(--ru-accent-soft); }
+/* 그래프 말풍선 */
+.apt-hov-wrap { position: relative; }
+.apt-hov-pad { fill: transparent; cursor: crosshair; touch-action: pan-y; }
+.apt-hov-line { stroke: var(--ru-text-2); stroke-width: 1; stroke-dasharray: 3 3; pointer-events: none; }
+.apt-hov-dot { fill: var(--c, var(--ru-chart-base)); stroke: var(--ru-surface); stroke-width: 1.5; pointer-events: none; }
+.apt-hov-tip { position: absolute; z-index: 2; pointer-events: none; min-width: 120px; padding: 6px 9px; border-radius: 8px;
+  background: var(--ru-surface); border: 1px solid var(--ru-border); box-shadow: 0 4px 14px rgba(0,0,0,.12);
+  font-size: var(--ru-fs-12); line-height: 1.5; color: var(--ru-text); white-space: nowrap; }
+.apt-hov-tip b { display: block; margin-bottom: 2px; }
+.apt-hov-row { display: flex; align-items: center; gap: 6px; }
+.apt-hov-row strong { margin-left: auto; padding-left: 10px; font-variant-numeric: tabular-nums; }
+.apt-hov-sw { display: inline-block; width: 10px; height: 4px; border-radius: 2px; background: var(--c, var(--ru-chart-base)); }
+.apt-hov-sw.apt-m-sw-bar { height: 8px; opacity: .55; }

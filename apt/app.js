@@ -363,7 +363,14 @@
       l.pts.forEach(function (v, j) { if (v !== null) g.appendChild(s("circle", { cx: x(j), cy: y(v), r: 2.5, class: "apt-dot apt-c" + l.i }, [s("title", { text: l.label + " " + months[j] + " " + won(v) })])); });
     });
     var legend = h("ul", { class: "apt-legend" }, lines.map(function (l) { return h("li", null, [h("span", { class: "apt-sw apt-c" + l.i }), l.label]); }));
-    return h("div", null, [g, legend]);
+    var box = g;
+    if (window.AptChartHover) box = window.AptChartHover.attach(g, { W: W, H: H, x0: L, x1: W - R, y0: T, y1: H - B, n: months.length, xOf: x,
+      rows: function (j) {
+        var items = [];
+        lines.forEach(function (l) { var v = l.pts[j]; if (v !== null && v !== undefined) items.push({ label: l.label, value: won(v), cls: "apt-c" + l.i, y: y(v) }); });
+        return { title: months[j], items: items };
+      } });
+    return h("div", null, [box, legend]);
   }
 
   function renderScenario(u, p, user, limitTarget) {
