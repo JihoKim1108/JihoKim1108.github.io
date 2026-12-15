@@ -8,7 +8,7 @@
   // 수도권 본토 범위(서해 섬은 빼고 맞춘다).
   var CAPITAL = [[36.9, 126.35], [38.3, 127.85]];
   var C = window.AptCalc;
-  var M = { S: null, map: null, sgg: null, dong: null, cx: null, labels: null, metric: "grade", region: {}, sel: null, geo: {}, show: { lines: true, biz: true } };
+  var M = { S: null, map: null, sgg: null, dong: null, cx: null, labels: null, metric: "grade", region: {}, sel: null, geo: {}, show: { lines: true, biz: true, fill: true } };
 
   function h(tag, attrs, kids) {
     var el = document.createElement(tag);
@@ -41,7 +41,35 @@
     "41131|위례": "창곡", "41450|위례": "학암", "41450|미사": "망월", "41117|광교": "이의", "11500|우장산": "화곡", "11500|발산": "내발산", "11680|세곡": "자곡" };
   ["보라매", "청림", "성현", "행운", "낙성대", "청룡", "은천", "중앙", "인헌"].forEach(function (n) { DALIAS["11620|" + n] = "봉천"; });
   ["서원", "신원", "서림", "신사", "신림", "난향", "조원", "대학", "삼성", "미성", "난곡"].forEach(function (n) { DALIAS["11620|" + n] = "신림"; });
-  function hkey(sgg, admName) { var k = dkey(admName); return sgg + "|" + (DALIAS[sgg + "|" + k] || k); }
+  /* 도심(종로구·중구)은 행정동 하나가 이름이 다른 법정동 여럿을 묶는다(종로1·2·3·4가동 = 종로1가…익선동…인의동 등).
+     이름 맞춤으로는 거의 다 빈칸이 되어, 서울시 자치구 행정동·법정동 현황(seoul.go.kr)대로 행정동마다 법정동 목록을 둔다.
+     법정동 이름 끝의 'N가'가 없으면 같은 이름의 모든 'N가'를 뜻한다(인현동 = 인현동1가·2가). */
+  var HMAP = {
+    "11110": { "청운효자동": ["청운동", "신교동", "궁정동", "세종로", "효자동", "창성동", "통인동", "누상동", "누하동", "옥인동"],
+      "사직동": ["사직동", "체부동", "필운동", "내자동", "통의동", "적선동", "세종로", "도렴동", "당주동", "내수동", "신문로1가", "신문로2가"],
+      "삼청동": ["삼청동", "팔판동", "안국동", "소격동", "화동", "사간동", "송현동"],
+      "부암동": ["부암동", "홍지동", "신영동"], "평창동": ["평창동", "구기동"], "무악동": ["무악동"],
+      "교남동": ["교남동", "평동", "송월동", "홍파동", "교북동", "행촌동"], "가회동": ["가회동", "재동", "계동", "원서동"],
+      "종로1·2·3·4가동": ["종로1가", "종로2가", "종로3가", "종로4가", "청진동", "서린동", "수송동", "중학동", "공평동", "관훈동", "견지동", "권농동", "운니동",
+        "익선동", "경운동", "관철동", "인사동", "낙원동", "와룡동", "훈정동", "묘동", "봉익동", "돈의동", "장사동", "관수동", "인의동", "예지동", "원남동"],
+      "종로5·6가동": ["종로5가", "종로6가", "효제동", "연지동", "충신동"], "이화동": ["이화동", "연건동", "동숭동"],
+      "혜화동": ["혜화동", "명륜1가", "명륜2가", "명륜3가", "명륜4가"] },
+    "11140": { "소공동": ["소공동", "북창동", "태평로2가", "남대문로2가", "남대문로3가", "남대문로4가", "서소문동", "정동", "순화동", "의주로1가", "충정로1가", "봉래동1가"],
+      "회현동": ["회현동1가", "회현동2가", "남창동", "남대문로3가", "남대문로4가", "남대문로5가", "봉래동1가", "봉래동2가", "충무로1가", "순화동"],
+      "명동": ["명동1가", "명동2가", "충무로1가", "충무로2가", "저동1가", "남산동1가", "남산동2가", "남산동3가", "태평로1가", "무교동", "다동", "을지로1가", "을지로2가",
+        "삼각동", "남대문로1가", "남대문로2가", "수하동", "장교동", "수표동", "예장동", "회현동1가", "회현동2가", "회현동3가"],
+      "필동": ["필동1가", "필동2가", "필동3가", "남학동", "주자동", "예장동", "충무로3가", "충무로4가", "충무로5가", "장충동2가", "묵정동"],
+      "장충동": ["장충동1가", "장충동2가", "묵정동"],
+      "광희동": ["광희동1가", "광희동2가", "쌍림동", "을지로6가", "을지로7가", "충무로4가", "충무로5가", "인현동", "예관동", "오장동"],
+      "을지로동": ["을지로3가", "을지로4가", "을지로5가", "주교동", "방산동", "입정동", "산림동", "초동", "인현동", "저동2가"],
+      "신당동": ["무학동", "흥인동", "신당동"], "다산동": ["신당동"], "약수동": ["신당동"], "청구동": ["신당동"], "신당5동": ["신당동"], "동화동": ["신당동"],
+      "황학동": ["황학동"], "중림동": ["중림동", "의주로2가", "만리동1가", "만리동2가"] }
+  };
+  function hmapHas(b, umd) { return b === umd || (!/\d가$/.test(b) && String(umd).replace(/\d+가$/, "") === b); }
+  function hkey(sgg, admName) {
+    if (HMAP[sgg] && HMAP[sgg][admName]) return sgg + "|@" + admName;
+    var k = dkey(admName); return sgg + "|" + (DALIAS[sgg + "|" + k] || k);
+  }
 
   /* 급지는 소수점(1.0이 가장 높음, 5.0이 가장 낮음). 84㎡ 환산 실거래 중위가로 calc.js priceGrade가 정한다. */
   function gradeText(g) { return Number(g).toFixed(1) + "급지"; }
@@ -70,17 +98,17 @@
     "수인분당선": "#FABE00", "신림선": "#6789CA", "신분당선": "#D4003B", "용인에버라인": "#509F22", "우이신설선": "#B0CE18",
     "의정부경전철": "#FDA600", "인천1호선": "#7CA8D5", "인천2호선": "#ED8B00" };
   function lineColor(k) { return LINE_COLOR[M.transit.lines[k]] || "#8a94a3"; }
-  /* 주요 업무지구. 오피스 시장 보고서가 공통으로 쓰는 3대 권역(CBD·GBD·YBD, 서울 2040 도시기본계획의 3도심과 같다)과
-     네 번째 권역으로 흔히 묶는 판교(BBD), 그리고 2040 계획의 광역중심 가운데 업무 기능이 큰 마곡·상암·가산(G밸리).
+  /* 주요 업무지구. 오피스 시장 보고서가 공통으로 쓰는 3대 권역(광화문·시청, 강남, 여의도. 서울 2040 도시기본계획의 3도심과 같다)과
+     네 번째 권역으로 흔히 묶는 판교, 그리고 2040 계획의 광역중심 가운데 업무 기능이 큰 마곡·상암·가산. 이름표는 한글 이름만 쓴다.
      중심은 둘레 전철역 좌표의 평균, 반지름은 대략적인 범위다(공식 경계가 아니다). */
   var BIZ = [
-    { k: "CBD", n: "광화문·시청", c: [37.56805, 126.97962], r: 1300, main: true },
-    { k: "GBD", n: "강남·테헤란로", c: [37.5029, 127.04403], r: 1700, main: true },
-    { k: "YBD", n: "여의도", c: [37.52562, 126.92497], r: 1300, main: true },
-    { k: "BBD", n: "판교", c: [37.39926, 127.10817], r: 1100, main: true },
-    { k: "", n: "마곡", c: [37.5612, 126.83431], r: 1100 },
-    { k: "", n: "상암 DMC", c: [37.58013, 126.89393], r: 900 },
-    { k: "", n: "가산·구로 G밸리", c: [37.48415, 126.8905], r: 1300 }
+    { n: "광화문·시청", c: [37.56805, 126.97962], r: 1300, main: true },
+    { n: "강남·테헤란로", c: [37.5029, 127.04403], r: 1700, main: true },
+    { n: "여의도", c: [37.52562, 126.92497], r: 1300, main: true },
+    { n: "판교", c: [37.39926, 127.10817], r: 1100, main: true },
+    { n: "마곡", c: [37.5612, 126.83431], r: 1100 },
+    { n: "상암", c: [37.58013, 126.89393], r: 900 },
+    { n: "가산·구로", c: [37.48415, 126.8905], r: 1300 }
   ];
   /* 단지 시세 등락: 최근 6개월과 그 전 6개월의 ㎡당 실거래가 비교. 평형마다 월별 중위가를 거래 건수로 가중 평균해
      ㎡당 값으로 바꾸고, 두 기간에 다 거래가 있는 평형만 거래 건수(두 기간 중 적은 쪽)로 가중해 합친다.
@@ -145,6 +173,22 @@
       var dk = g.sgg + "|" + dkey(g.umd);
       if (dn[dk] !== undefined && dn[dk] >= (g.n || 0)) return;
       M.dongGrade[dk] = g.grade; dn[dk] = g.n || 0;
+    });
+    // 종로구·중구 행정동: 속한 법정동의 84㎡ 환산 중위가를 거래 건수로 가중한 중앙값(합쳐서 5건 이상일 때)으로 급지를 정한다.
+    Object.keys(HMAP).forEach(function (sgg) {
+      var rows = (S.market.dongs || []).filter(function (d) { return d.sgg === sgg && d.p84 && d.n; });
+      Object.keys(HMAP[sgg]).forEach(function (adm) {
+        var pts = [], n = 0;
+        rows.forEach(function (d) {
+          if (!HMAP[sgg][adm].some(function (b) { return hmapHas(b, d.umd); })) return;
+          pts.push([d.p84, d.n]); n += d.n;
+        });
+        if (n < 5) return;
+        pts.sort(function (a, b) { return a[0] - b[0]; });
+        var acc = 0, p84 = pts[pts.length - 1][0];
+        for (var i = 0; i < pts.length; i++) { acc += pts[i][1]; if (acc >= n / 2) { p84 = pts[i][0]; break; } }
+        M.dongGrade[sgg + "|@" + adm] = C.priceGrade(p84);
+      });
     });
     S.market.regions.forEach(function (r) { r.grade = grades[r.code] || null; r.label = names[r.code] || r.name || r.code; M.region[r.code] = r; });
     M.bench = {};
@@ -267,10 +311,10 @@
     var L = window.L;
     M.biz = L.layerGroup();
     BIZ.forEach(function (b) {
-      var nm = (b.k ? b.k + " " : "") + b.n;
-      L.circle(b.c, { pane: "aptLines", radius: b.r, weight: b.main ? 1.6 : 1.2, dashArray: "4 4", fillOpacity: 1,
-        className: "apt-m-biz" + (b.main ? " apt-m-biz-main" : "") })
-        .bindTooltip("업무지구 · " + nm, { sticky: true, className: "apt-m-tip" }).addTo(M.biz);
+      var nm = b.n;
+      // 원은 눌리지 않게 둔다(interactive: false). 원이 클릭을 먹으면 그 아래 구·동을 고를 수 없다. 이름은 이름표가 보여 준다.
+      L.circle(b.c, { pane: "aptLines", radius: b.r, weight: b.main ? 1.6 : 1.2, dashArray: "4 4", fillOpacity: 1, interactive: false,
+        className: "apt-m-biz" + (b.main ? " apt-m-biz-main" : "") }).addTo(M.biz);
       // 이름표는 원 위쪽 가장자리에 붙인다(가운데 동 이름·단지 점을 덜 가리게).
       var top = L.latLng(b.c[0] + b.r / 111320, b.c[1]);
       L.marker(top, { pane: "aptTags", interactive: false, keyboard: false,
@@ -300,6 +344,15 @@
     M.map.createPane("aptLines").style.zIndex = 420;
     M.map.createPane("aptPoints").style.zIndex = 440;
     M.map.createPane("aptTags").style.zIndex = 460;
+    // 커서를 올린 구·동의 경계: 색 층(곱하기로 섞임) 밖의 별도 층에 밝은 테두리 + 진한 선 두 겹으로 그려 어떤 색 위에서도 보이게 한다.
+    M.map.createPane("aptHover").style.zIndex = 430;
+    M.map.getPane("aptHover").style.pointerEvents = "none";
+    function hoverOn(layer) {
+      hoverOff();
+      M.hover = L.geoJSON(layer.feature, { pane: "aptHover", interactive: false, style: function () { return { className: "apt-m-hover-case", weight: 6, fill: false }; } }).addTo(M.map);
+      M.hover2 = L.geoJSON(layer.feature, { pane: "aptHover", interactive: false, style: function () { return { className: "apt-m-hover", weight: 2.4, fill: false }; } }).addTo(M.map);
+    }
+    function hoverOff() { if (M.hover) { M.map.removeLayer(M.hover); M.map.removeLayer(M.hover2); M.hover = M.hover2 = null; } }
     M.map.getPane("aptTags").style.pointerEvents = "none";
 
     M.sgg = L.geoJSON(M.geo.sgg, {
@@ -312,6 +365,8 @@
           return r ? nm + " · " + METRICS[M.metric].text(r) : nm + " · 지표 없음";
         }, { sticky: true, className: "apt-m-tip" });
         layer.on("click", function () { selectRegion(code, f.properties); });
+        layer.on("mouseover", function () { hoverOn(layer); });
+        layer.on("mouseout", hoverOff);
       }
     }).addTo(M.map);
     // 처음 열 때는 서울 전체가 들어오게 맞춘다(경기·인천은 옮기거나 줄이면 보인다).
@@ -330,6 +385,8 @@
           return place(f.properties.sgg, nm) + " · " + (g ? gradeText(g) : "동 급지 없음");
         }, { sticky: true, className: "apt-m-tip" });
         layer.on("click", function () { selectRegion(f.properties.sgg); });
+        layer.on("mouseover", function () { hoverOn(layer); });
+        layer.on("mouseout", hoverOff);
       }
     });
     // 행정동 중심점: OSM에서 못 찾은 단지를 동 중심 근처에 놓는 데 쓴다(정확한 위치가 아니다).
@@ -421,6 +478,8 @@
       // 멀리서는 배경 지도를 더 옅게(지역 색이 먼저 읽히게), 확대하면 진하게(도로·지명이 읽히게).
       M.tiles.setOpacity(z < 10.5 ? 0.5 : z < 12 ? 0.8 : 1);
       el.classList.toggle("apt-m-detail", detail);
+      // 지역 색칠을 끄면 색만 투명하게 한다. 경계와 누르기·말풍선은 그대로 된다.
+      el.classList.toggle("apt-m-nofill", !M.show.fill);
     }
     function toggle(layer, on) { if (!layer) return; if (on && !M.map.hasLayer(layer)) layer.addTo(M.map); else if (!on && M.map.hasLayer(layer)) M.map.removeLayer(layer); }
     M.zoomLayers = zoomLayers;
@@ -473,7 +532,7 @@
       [h("span", { class: "apt-m-dot apt-m-dot-approx" }), "점선 테두리: 위치 근사 (" + M.approx.toLocaleString("ko-KR") + "곳)"]));
     box.appendChild(cxl);
     var lay = h("span", { class: "apt-m-layers" });
-    [["lines", "지하철 노선", "apt-m-sw-line"], ["biz", "업무지구", "apt-m-sw-biz"]].forEach(function (x) {
+    [["fill", "지역 색칠", "apt-m-sw-fill"], ["lines", "지하철 노선", "apt-m-sw-line"], ["biz", "업무지구", "apt-m-sw-biz"]].forEach(function (x) {
       var cb = h("input", { type: "checkbox", checked: M.show[x[0]] ? "checked" : null });
       cb.addEventListener("change", function () { M.show[x[0]] = cb.checked; if (M.zoomLayers) M.zoomLayers(); });
       lay.appendChild(h("label", { class: "apt-m-key apt-m-toggle" }, [cb, h("span", { class: "apt-m-sw " + x[2] }), x[1]]));
@@ -595,7 +654,15 @@
     var legend = h("ul", { class: "apt-legend" }, lines.filter(function (l) { return l.vals.some(function (v) { return v !== null && v !== undefined; }); })
       .map(function (l) { return h("li", null, [h("span", { class: "apt-sw " + l.cls }), l.label + "(왼쪽)"]); })
       .concat([h("li", null, [h("span", { class: "apt-sw apt-m-sw-bar" }), barLabel + "(막대)"])]));
-    return h("div", null, [g, legend]);
+    var box = g;
+    if (window.AptChartHover) box = window.AptChartHover.attach(g, { W: W, H: H, x0: Lp, x1: W - R, y0: T, y1: H - B, n: n, xOf: x,
+      rows: function (j) {
+        var items = [];
+        lines.forEach(function (l) { var v = l.vals[j]; if (v !== null && v !== undefined) items.push({ label: l.label, value: won(v), cls: l.cls, y: yl(v) }); });
+        if (bars[j]) items.push({ label: barLabel, value: bars[j] + "건", cls: "apt-m-sw-bar" });
+        return { title: months[j], items: items };
+      } });
+    return h("div", null, [box, legend]);
   }
   /* 지역 차트: 거래량 막대 + 매매 평당가, (단지 집계 지역은) 전세 평당가 */
   function regionChart(r) {
@@ -656,6 +723,13 @@
       stat("해제 거래 비율", pct(r.cancel_ratio), r.newhigh_ratio !== null && r.newhigh_ratio !== undefined ? "신고가 비율 " + pct(r.newhigh_ratio) : null)]));
     p.appendChild(regionChart(r));
     var cxs = M.S.market.complexes.filter(function (c) { return c.sgg === code; });
+    var bands = sizeBands(cxs);
+    if (bands.length) {
+      p.appendChild(h("p", { class: "apt-m-sub", text: "평형대별 6개월 중위 시세 (이 구 단지 실거래)" }));
+      p.appendChild(h("div", { class: "ru-table-wrap" }, [h("table", { class: "ru-table apt-m-table" }, [
+        h("thead", null, [h("tr", null, ["평형대", "매매 중위", "평당가", "전세 중위", "6개월 거래"].map(function (t, i) { return h("th", { scope: "col", class: i ? "num" : null, text: t }); }))]),
+        h("tbody", null, bands.map(function (b) { return h("tr", null, [h("td", { text: b.label }), h("td", { class: "num", text: won(b.med) }), h("td", { class: "num", text: won(b.ppp) }), h("td", { class: "num", text: won(b.jeonse) }), h("td", { class: "num", text: b.n + "건" })]); }))])]));
+    }
     if (cxs.length) {
       p.appendChild(h("p", { class: "apt-m-sub", text: "이 지역 단지 (거래 많은 순)" }));
       cxs.sort(function (a, b) { return tot(b) - tot(a); });
@@ -679,6 +753,26 @@
     return Object.keys(by).map(function (k) { return { grade: Number(k), place: gu(code) + " " + by[k].join("·") }; })
       .sort(function (a, b) { return a.grade - b.grade; });
   }
+  /* 평형대별 시세: 단지·평형마다 6개월 중위가를 거래 건수로 가중한 중앙값. 평당가도 같은 방식(3.3㎡당). */
+  var BANDS = [["60㎡ 이하", 0, 60.5], ["60~85㎡", 60.5, 85.5], ["85~135㎡", 85.5, 135.5], ["135㎡ 초과", 135.5, 1e9]];
+  function wmed(pts) {
+    var n = 0; pts.forEach(function (x) { n += x[1]; });
+    if (!n) return null;
+    pts.sort(function (a, b) { return a[0] - b[0]; });
+    var acc = 0; for (var i = 0; i < pts.length; i++) { acc += pts[i][1]; if (acc >= n / 2) return pts[i][0]; }
+    return pts[pts.length - 1][0];
+  }
+  function sizeBands(cxs) {
+    return BANDS.map(function (b) {
+      var pm = [], pp = [], pj = [], n = 0;
+      cxs.forEach(function (c) { c.sizes.forEach(function (z) {
+        if (z.area < b[1] || z.area >= b[2]) return;
+        if (z.med && z.n6) { pm.push([z.med, z.n6]); pp.push([z.med / z.area * 3.3058, z.n6]); n += z.n6; }
+        if (z.jeonse && z.jn) pj.push([z.jeonse, z.jn]);
+      }); });
+      return { label: b[0], med: wmed(pm), ppp: pp.length ? Math.round(wmed(pp)) : null, jeonse: wmed(pj), n: n };
+    }).filter(function (x) { return x.n >= 3; });
+  }
   function tot(c) { return c.sizes.reduce(function (a, z) { return a + z.n24; }, 0); }
 
   function selectComplex(id, fly, area) {
@@ -695,13 +789,21 @@
     p.appendChild(h("p", { class: "apt-m-chline" }, [h("span", { class: "apt-m-dot apt-m-ch-" + chKey(ch.v) }),
       ch.v === null ? "시세 등락 판단 보류: 최근 6개월 " + ch.rn + "건, 그 전 6개월 " + ch.pn + "건으로 거래가 적다(각각 " + CH_MIN + "건 이상일 때 계산)."
         : "㎡당 시세 " + pct(ch.v, true) + " (" + cw.recent + " " + ch.rn + "건, " + cw.prev + " " + ch.pn + "건 비교)"]));
-    var tabs = h("div", { class: "apt-tabs apt-m-tabs", role: "group", "aria-label": "평형" });
+    // 평형별 시세: 평형마다 6개월 중위·평당가·전세 중위를 한 표로. 평형을 누르면 아래 값과 그래프가 그 평형으로 바뀐다.
+    p.appendChild(h("p", { class: "apt-m-sub", text: "평형별 시세 (평형을 누르면 아래 그래프가 바뀐다)" }));
+    var sb = h("tbody");
     c.sizes.forEach(function (s2) {
       var b = h("button", { type: "button", class: "apt-m-chip" + (s2 === z ? " apt-m-chip-on" : ""), "aria-pressed": s2 === z ? "true" : "false", text: s2.area + "㎡" });
       b.addEventListener("click", function () { selectComplex(id, false, s2.area); });
-      tabs.appendChild(b);
+      var ref = s2.med ? s2.med : s2.last ? s2.last.price : null;
+      sb.appendChild(h("tr", { class: s2 === z ? "apt-m-row-on" : null }, [h("td", null, [b]),
+        h("td", { class: "num" }, [s2.med ? won(s2.med) : s2.last ? h("span", { class: "ru-muted", text: "마지막 " + won(s2.last.price) }) : "–"]),
+        h("td", { class: "num", text: ref ? won(Math.round(ref / s2.area * 3.3058)) : "–" }),
+        h("td", { class: "num", text: won(s2.jeonse) }),
+        h("td", { class: "num", text: (s2.n6 || 0) + "건" })]));
     });
-    p.appendChild(tabs);
+    p.appendChild(h("div", { class: "ru-table-wrap" }, [h("table", { class: "ru-table apt-m-table apt-m-sizes" }, [
+      h("thead", null, [h("tr", null, ["평형", "6개월 중위", "평당가", "전세 중위", "6개월 거래"].map(function (t, i) { return h("th", { scope: "col", class: i ? "num" : null, text: t }); }))]), sb])]));
     p.appendChild(h("div", { class: "apt-m-stats" }, [
       stat("6개월 중위", won(z.med), "거래 " + z.n6 + "건"),
       stat("마지막 실거래", z.last ? won(z.last.price) : "–", z.last ? z.last.date : null),
