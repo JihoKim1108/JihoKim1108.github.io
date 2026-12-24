@@ -100,7 +100,7 @@
     var jr = z.jeonse && z.med ? " (" + (z.jeonse / z.med * 100).toFixed(0) + "%)" : "";
     return h("tr", null, [
       h("td", { "data-label": "단지" }, [h("strong", { text: c.name }), h("span", { class: "ru-small ru-muted", text: " " + c.place + (c.built ? " · " + c.built + "년" : "") })]),
-      h("td", { "data-label": "급지" }, [h("span", { class: "apt-grade", "data-g": c.grade ? Math.floor(c.grade) : "", text: c.grade ? Number(c.grade).toFixed(1) + "급지" : "미정" })]),
+      h("td", { "data-label": "급지" }, [h("span", { class: "apt-grade", "data-g": c.grade ? Math.floor(c.grade) : "", text: c.grade ? (c.g.own ? "단지 " : "동네 ") + Number(c.grade).toFixed(1) : "미정" }), h("span", { class: "ru-small ru-muted", text: c.g.own ? " 동네 " + (c.dongGrade ? Number(c.dongGrade).toFixed(1) : "미정") : c.grade ? " 단지 거래 부족" : "" })]),
       h("td", { "data-label": "평형" }, [sel]),
       h("td", { "data-label": "6개월 중위", class: "num" }, [won(z.med), h("span", { class: "ru-muted ru-small", text: " · " + (z.n6 || 0) + "건" })]),
       h("td", { "data-label": "마지막 실거래", class: "num" }, [z.last ? won(z.last.price) : "–", z.last ? h("span", { class: "ru-muted ru-small", text: " · " + z.last.date }) : null]),

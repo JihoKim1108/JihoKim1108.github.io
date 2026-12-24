@@ -106,3 +106,22 @@ def test_budget_limits_calls(tmp_path, monkeypatch):
     calls = setup(tmp_path, monkeypatch, CFG, MARKET)
     ah.run("k", 12, 5, 5, end_ym="2026-12")
     assert calls["n"] <= 17
+
+
+def test_region_promoted_to_detail_is_refilled(tmp_path, monkeypatch):
+    """지역 지표만 받던 시군구를 단지 집계 지역으로 바꾸면 과거 단지 시세를 다시 채운다."""
+    setup(tmp_path, monkeypatch, {**CFG, "regions": [], "map_regions": [{"code": "11440", "name": "마포구"}], "lawd_split": {}}, MARKET)
+    h = ah.run("k", 100000, 100000, 5, end_ym="2026-12")
+    assert not h["cx"]
+    calls = setup(tmp_path, monkeypatch, {**CFG, "lawd_split": {}, "map_regions": []}, MARKET)
+    h = ah.run("k", 100000, 100000, 5, end_ym="2026-12")
+    assert h["cx"]["11440|아현동|마포푸르지오"]["84"]["t"] and h["meta"]["filled_from"] == "2017-01"
+    n = calls["n"]
+    ah.run("k", 100000, 100000, 5, end_ym="2026-12")
+    assert calls["n"] == n                      # 다 채운 뒤에는 다시 부르지 않는다
+
+
+def test_old_history_file_is_not_refetched():
+    h = {"regions": {"11440": {"2024-12": [1, 0, 5, None]}, "11680": {"2024-12": [1, 0, 5, None]}}, "cx": {"11440|a|b": {}}}
+    ah.init_cx_done(h)
+    assert ah.trade_done(h, "11440", "2024-12", True) and not ah.trade_done(h, "11680", "2024-12", True)
