@@ -117,6 +117,7 @@
   var CH_MIN = 3;
   var CH_STEPS = [[0.15, "u3", "+15% 이상"], [0.07, "u2", "+7~15%"], [0.02, "u1", "+2~7%"], [-0.02, "f", "±2% 안"], [-0.07, "d1", "−2~7%"], [-0.15, "d2", "−7~15%"], [-Infinity, "d3", "−15% 이하"]];
   function cxChange(c) {
+    if (c.chg) return { v: c.chg[0], rn: c.chg[1], pn: c.chg[2] };  // 수집기가 같은 식으로 미리 낸 값(cx_change)
     var R = 0, w = 0, rn = 0, pn = 0, n = M.S.market.months.length;
     c.sizes.forEach(function (z) {
       function win(lo, hi) {
@@ -757,7 +758,7 @@
         return h("li", null, [b, h("span", { text: place(c.sgg, c.umd) + " · " + tot(c) + "건" })]);
       })));
     } else {
-      p.appendChild(h("p", { class: "ru-muted", text: "이 지역은 지역 단위 거래량·평당가와 동별 급지만 보여 준다. 단지별 시세와 한계 시세 계산은 아직 마포·성동·용산·동작·강동구와 용인 수지구 단지만 대상이다." }));
+      p.appendChild(h("p", { class: "ru-muted", text: "이 지역은 지역 단위 거래량·평당가와 동별 급지만 보여 준다. 단지별 시세와 한계 시세 계산은 " + M.S.config.regions.map(function (x) { return x.name; }).join("·") + " 단지만 대상이다." }));
     }
   }
   /* 한 구의 동 급지(같은 급지의 동은 하나로 묶음), 높은 급지 순 */
@@ -801,7 +802,8 @@
     if (fly && M.markers[id]) M.map.setView(M.markers[id].getLatLng(), Math.max(M.map.getZoom(), M.shapes && M.shapes.s && M.shapes.s[id] ? SHAPE_Z + 0.5 : 13));
     var z = c.sizes.filter(function (s2) { return s2.area === area; })[0] || c.sizes.filter(function (s2) { return s2.area >= 80 && s2.area <= 90; })[0] || c.sizes[c.sizes.length - 1];
     var p = panel();
-    p.appendChild(h("h3", { class: "apt-m-h" }, [c.name + " ", h("span", { class: "apt-grade", "data-g": c.grade ? Math.floor(c.grade) : "", text: c.grade ? gradeText(c.grade) : "미정" })]));
+    p.appendChild(h("h3", { class: "apt-m-h" }, [c.name + " ", h("span", { class: "apt-grade", "data-g": c.grade ? Math.floor(c.grade) : "", text: c.grade ? (c.g.own ? "단지 " : "동네 ") + Number(c.grade).toFixed(1) : "미정" }),
+      c.g.own ? h("span", { class: "ru-small ru-muted", text: " 동네 " + (c.dongGrade ? Number(c.dongGrade).toFixed(1) : "미정") }) : c.grade ? h("span", { class: "ru-tag", text: "단지 거래 부족" }) : null]));
     p.appendChild(h("p", { class: "ru-muted", text: place(c.sgg, c.umd) + (c.built ? " · " + c.built + "년 준공" : "") + (c.hh ? " · " + c.hh.toLocaleString("ko-KR") + "세대" : "") + (M.bench[c.id] ? " · 기준 단지" : "") }));
     var ch = M.change[c.id] || cxChange(c), cw = chWindows();
     p.appendChild(h("p", { class: "apt-m-chline" }, [h("span", { class: "apt-m-dot apt-m-ch-" + chKey(ch.v) }),
@@ -826,6 +828,14 @@
       stat("6개월 중위", won(z.med), "거래 " + z.n6 + "건"),
       stat("마지막 실거래", z.last ? won(z.last.price) : "–", z.last ? z.last.date : null),
       stat("전세 중위", won(z.jeonse), z.jeonse && z.med ? "전세가율 " + pct(z.jeonse / z.med) : null)]));
+    // 월별 값과 최근 거래는 그 지역 파일을 받은 뒤 그린다.
+    var later = h("div", null, [h("p", { class: "ru-muted ru-small", text: "월별 시세를 불러오는 중" })]);
+    p.appendChild(later);
+    M.S.detail(c.sgg).then(function () { clear(later); complexMore(later, c, z); })
+      .catch(function () { clear(later).appendChild(h("p", { class: "ru-muted", text: "월별 시세를 불러오지 못했다. 다시 눌러 달라." })); });
+    complexActions(p, c, z);
+  }
+  function complexMore(p, c, z) {
     p.appendChild(complexChart(c, z));
     var rec = (c.recent || []).filter(function (t) { return t[1] === z.area; });
     if (!rec.length) rec = c.recent || [];
@@ -837,6 +847,9 @@
       tb.appendChild(body);
       p.appendChild(h("div", { class: "ru-table-wrap" }, [tb]));
     }
+  }
+  function complexActions(p, c, z) {
+    var id = c.id;
     var go = h("button", { type: "button", class: "ru-btn", text: "이 단지로 한계 시세 보기" });
     go.addEventListener("click", function () {
       var f = $("apt-target");

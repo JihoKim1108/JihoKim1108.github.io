@@ -233,7 +233,8 @@ def test_attach_households_backs_off_once_then_slows(tmp_path, monkeypatch):
 def test_households_only_keeps_trades_and_skips_trade_api(tmp_path, monkeypatch):
     out = tmp_path / "market.json"
     out.write_text(json.dumps({"meta": {"sample": False, "warnings": ["세대수: 지난 경고", "다른 경고"]},
-                               "complexes": [{"id": "a", "sgg": "11440", "sizes": [{"n24": 3}]}]}, ensure_ascii=False), encoding="utf-8")
+                               "complexes": [{"id": "a", "sgg": "11440", "sizes": [{"area": 84, "med": 1, "n24": 3, "m": [None, 5], "t": [0, 1], "j": [None, None], "jt": [0, 0]}],
+                                              "recent": [["2026-12-01", 84, 3, 5]]}]}, ensure_ascii=False), encoding="utf-8")
     monkeypatch.setattr(ac, "OUT", out)
     monkeypatch.setenv("MOLIT_SERVICE_KEY", "k")
     monkeypatch.setattr(ac, "fetch_region", lambda *a, **k: pytest.fail("실거래 API를 부르면 안 된다"))
@@ -244,8 +245,28 @@ def test_households_only_keeps_trades_and_skips_trade_api(tmp_path, monkeypatch)
     monkeypatch.setattr(ac, "attach_households", fake_attach)
     assert ac.main(["--households-only"]) == 0
     got = json.loads(out.read_text(encoding="utf-8"))
-    assert got["complexes"][0]["hh"] == 120
+    c = got["complexes"][0]
+    assert c["hh"] == 120 and "recent" not in c and "m" not in c["sizes"][0]   # 첫 화면 파일에는 요약만
+    part = json.loads((tmp_path / "cx" / "11440.json").read_text(encoding="utf-8"))["cx"]["a"]
+    assert part == {"recent": [["2026-12-01", 84, 3, 5]], "z": {"84": [[None, 5], [0, 1], [None, None], [0, 0]]}}
+    assert ac.load_existing()["complexes"][0]["sizes"][0]["m"] == [None, 5]     # 다시 읽으면 붙는다
     assert got["meta"]["warnings"] == ["다른 경고", "세대수: 새 경고"]
+
+
+def test_cx_change_matches_map_rule():
+    z = {"area": 100, "m": [None] * 18 + [10000, None, None, 11000, None, None], "t": [0] * 18 + [3, 0, 0, 3, 0, 0]}
+    assert ac.cx_change({"sizes": [z]})[0] is None                       # 그 전 6개월 거래가 없다
+    z = {"area": 100, "m": [None] * 12 + [10000] + [None] * 5 + [11000] + [None] * 5, "t": [0] * 12 + [3] + [0] * 5 + [3] + [0] * 5}
+    assert ac.cx_change({"sizes": [z]}) == [0.1, 3, 3]
+
+
+def test_region_without_policy_stops_before_fetching(tmp_path, monkeypatch):
+    (tmp_path / "config.json").write_text(json.dumps({"regions": [{"code": "99999", "name": "x"}]}), encoding="utf-8")
+    (tmp_path / "policy.json").write_text(json.dumps({"regions": {}}), encoding="utf-8")
+    monkeypatch.setattr(ac, "DATA", tmp_path)
+    monkeypatch.setattr(ac, "fetch_region", lambda *a, **k: pytest.fail("정책이 없으면 부르지 않는다"))
+    monkeypatch.setenv("MOLIT_SERVICE_KEY", "k")
+    assert ac.main([]) == 1
 
 
 def test_compact_warnings_uses_names_and_hides_raw_errors():

@@ -159,6 +159,8 @@ def store_trades(h: dict, ym: str, codes: list[str], trades: list[dict], detail:
                 by.setdefault((AC.cid(t["sgg"], t["umd"], t["name"]), int(t["area"])), []).append(t["price"])
             for (cid, area), ps in by.items():
                 put_cx(h, "t", cid, area, i, ps)
+            h.setdefault("cx_done", {})
+            h["cx_done"][code] = sorted(set(h["cx_done"].get(code, [])) | {ym})
 
 
 def store_rents(h: dict, ym: str, code: str, rents: list[dict], mg) -> None:
@@ -179,9 +181,20 @@ def store_rents(h: dict, ym: str, code: str, rents: list[dict], mg) -> None:
         h["rent_done"][code] = sorted(h["rent_done"][code] + [ym])
 
 
-def trade_done(h: dict, code: str, ym: str) -> bool:
+def trade_done(h: dict, code: str, ym: str, detail: bool = False) -> bool:
+    """detail=True면 단지별 과거 시세까지 채운 달인지 본다. 지역 지표만 받아 둔 시군구를 나중에
+    단지 집계 지역으로 바꾸면 지역 행은 있어도 단지 값이 없으므로 그 달을 다시 받아야 한다."""
     row = h["regions"].get(code, {}).get(ym)
-    return bool(row) and row[0] is not None
+    done = bool(row) and row[0] is not None
+    return done and (not detail or ym in h.get("cx_done", {}).get(code, []))
+
+
+def init_cx_done(h: dict) -> None:
+    """cx_done이 없던 예전 파일: 이미 단지 값이 있는 시군구는 받은 달을 모두 채운 것으로 본다."""
+    if "cx_done" in h:
+        return
+    have = {cid.split("|")[0] for cid in h["cx"]}
+    h["cx_done"] = {c: sorted(m for m in h["regions"].get(c, {}) if trade_done(h, c, m)) for c in sorted(have)}
 
 
 def run(key: str, trade_budget: int, rent_budget: int, minutes: float, end_ym: str | None = None) -> dict:
@@ -198,6 +211,7 @@ def run(key: str, trade_budget: int, rent_budget: int, minutes: float, end_ym: s
     geo = AC.geo_dong_keys()
     mg = merger(cfg)
     h = load()
+    init_cx_done(h)
     deadline = time.time() + minutes * 60
     tf = Fetcher(key, AC.TRADE_URL, trade_budget, deadline)
     rf = Fetcher(key, AC.RENT_URL, rent_budget, deadline)
@@ -230,7 +244,7 @@ def run(key: str, trade_budget: int, rent_budget: int, minutes: float, end_ym: s
 
     for ym in months:
         for olds, cands in groups:
-            todo = [c for c in cands if c in codes and not trade_done(h, c, ym)]
+            todo = [c for c in cands if c in codes and not trade_done(h, c, ym, c in detail)]
             if not todo or not tf.ok(len(cands) + len(olds)):
                 continue
 
@@ -242,7 +256,7 @@ def run(key: str, trade_budget: int, rent_budget: int, minutes: float, end_ym: s
             if not unit(grp):
                 break
         for code in codes:
-            if code in grouped or trade_done(h, code, ym) or not tf.ok():
+            if code in grouped or trade_done(h, code, ym, code in detail) or not tf.ok():
                 continue
             if not unit(lambda code=code, ym=ym: store_trades(h, ym, [code], trades_of(code, ym), set(detail), mg)):
                 break
@@ -275,17 +289,18 @@ def run(key: str, trade_budget: int, rent_budget: int, minutes: float, end_ym: s
                 del h["cx"][cid][area]
         if not h["cx"][cid]:
             del h["cx"][cid]
+    h["cx_done"] = {c: [m for m in v if m >= first] for c, v in h["cx_done"].items()}
     h["rent_done"] = {c: [m for m in v if m >= first] for c, v in h["rent_done"].items()}
 
     need_t = len(months) * len(codes)
-    have_t = sum(trade_done(h, c, m) for c in codes for m in months)
+    have_t = sum(trade_done(h, c, m, c in detail) for c in codes for m in months)
     need_r = len(months) * len(detail)
     have_r = sum(m in h["rent_done"].get(c, []) for c in detail for m in months)
-    t_from = min((m for m in months if all(trade_done(h, c, m) for c in codes)), default=None)
+    t_from = min((m for m in months if all(trade_done(h, c, m, c in detail) for c in codes)), default=None)
     # 빈틈 없이 이어진 가장 오래된 달(최신부터 거꾸로 채우므로)
     cont = None
     for m in months:
-        if all(trade_done(h, c, m) for c in codes) and all(m in h["rent_done"].get(c, []) for c in detail):
+        if all(trade_done(h, c, m, c in detail) for c in codes) and all(m in h["rent_done"].get(c, []) for c in detail):
             cont = m
         else:
             break

@@ -263,3 +263,7 @@ path.apt-m-hover { stroke: var(--ru-text); fill: none; stroke-linejoin: round; }
 path.apt-m-cx.apt-m-shape { stroke-opacity: .95; stroke-linejoin: round; }
 path.apt-m-cx.apt-m-shape:hover { stroke-width: 3; }
 .apt-m-dot.apt-m-dot-shape { border-radius: 2px; }
+.apt-row-least > td { background: var(--ru-surface-2, transparent); }
+.apt-row-least > td:first-child { box-shadow: inset 3px 0 0 var(--ru-accent, currentColor); }
+.apt-sc-more { margin-top: var(--ru-s4); }
+.apt-gpair { white-space: nowrap; }

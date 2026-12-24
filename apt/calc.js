@@ -4,8 +4,14 @@
   "use strict";
 
   /* 대출 규칙: policy.loan.regulated / capital_area */
+  /* 정책 표에 없는 지역을 비규제로 계산하면 대출이 부풀려지므로 오류를 낸다(config.regions와 policy.regions는 같아야 한다). */
+  function hasPolicy(policy, sgg) { return !!(policy.regions || {})[sgg]; }
+  function regionPolicy(policy, sgg) {
+    if (!hasPolicy(policy, sgg)) throw new Error("정책 정보가 없는 지역: " + sgg);
+    return policy.regions[sgg];
+  }
   function loanRule(policy, sgg) {
-    var r = (policy.regions || {})[sgg] || {};
+    var r = regionPolicy(policy, sgg);
     var regulated = r.adjusted || r.speculative;
     return regulated ? policy.loan.regulated : policy.loan.capital_area;
   }
@@ -95,8 +101,7 @@
   }
 
   function gapAllowed(policy, sgg) {
-    var r = (policy.regions || {})[sgg];
-    return !(r && r.toheo);
+    return !regionPolicy(policy, sgg).toheo;
   }
 
   /* 내 자금. order: "sell_first" | "buy_first" | "rent_out" */
@@ -341,34 +346,96 @@
     return out;
   }
 
-  /* 한계 시세: 비교할 집 target {sgg, umd, name, area, price, grade}보다 급지가 높은(숫자가 작은) 단지 중
-     minArea 이상에서 가장 싼 총액(byTotal)과 가장 적은 필요 현금(byCash) */
+  /* 한계 시세 규칙의 상수. 화면 설명(src/apt.template.html)과 README도 이 값을 따른다. */
+  var LIMIT = {
+    gradeGap: 0.2,     // 후보의 단지 급지가 이만큼 이상 높아야(숫자가 작아야) 상급지다
+    minCxTrades: 3,    // 단지 급지를 내는 데 필요한 6개월 거래 수. 모자라면 동 급지를 쓴다
+    percentile: 0.25,  // 한계 시세 = 후보 가격의 하위 25%
+    minCandidates: 8,  // 후보가 이보다 적으면 한계 시세를 내지 않고 목록만 보여준다
+    areaFrom: 40, areaTo: 135
+  };
+
+  /* 단지 급지: 40~135㎡ 평형별 6개월 중위가를 84㎡로 환산하고 거래 수로 가중한 중앙값을 priceGrade에 넣는다.
+     가격으로 정한 값이라 입지 점수가 아니다. 작은 평형은 ㎡당 가격이 높아 급지가 좋게 나올 수 있다. */
+  function complexGrade(c) {
+    var r = wMedian((c.sizes || []).filter(function (s) { return s.area >= LIMIT.areaFrom && s.area <= LIMIT.areaTo && s.med && s.n6; })
+      .map(function (s) { return [s.med / s.area * 84, s.n6]; }));
+    if (!r || r.n < LIMIT.minCxTrades) return { grade: null, p84: null, n: r ? r.n : 0 };
+    return { grade: priceGrade(r.p), p84: Math.round(r.p), n: r.n };
+  }
+  /* 단지에 붙이는 급지 한 벌: grade(비교에 쓰는 값), dong(동 급지), own(단지 거래로 낸 값인가), n(단지 6개월 거래 수) */
+  function gradesFor(grades, c) {
+    var own = complexGrade(c), dong = gradeOf(grades, c);
+    return { grade: own.grade !== null ? own.grade : dong, dong: dong, own: own.grade !== null, n: own.n };
+  }
+
+  /* 한계 시세: "평수를 줄여서라도 상급지로 갈 수 있는 금액".
+     target {sgg, area, price, grade(단지 급지), dong(동 급지)}. 상급지 후보는 두 조건을 모두 만족해야 한다.
+       1) 단지 급지가 LIMIT.gradeGap 이상 높다  2) 동 급지도 비교할 집의 동보다 높다
+     그 위에 최소 평형(u.minArea)과 candidateOk(거래 수·평당가)를 적용한다.
+     반환: list(필요 현금 순), reach(이 집 현금 안에서 살 수 있는 후보, 급지 높은 순), best, limit(하위 25%), lowest, few, signal.
+     정책이 없는 지역은 계산하지 않고 noPolicy에 담는다. */
   function limitPrice(policy, complexes, grades, target, u) {
-    var cands = [];
+    var o = { mode: "live", moving: u.moving, income: u.income, otherDebtPay: u.otherDebtPay, rate: u.rate };
+    var mine = requiredCash(policy, target.sgg, target.price, target.area, o), cands = [], missing = {};
     complexes.forEach(function (c) {
-      var g = u.gradeFor ? u.gradeFor(c) : gradeOf(grades, c);
-      if (g === null || g === undefined || g >= target.grade) return;
+      var g = u.gradesFor ? u.gradesFor(c) : gradesFor(grades, c);
+      if (g.grade === null || g.dong === null || g.grade === undefined || g.dong === undefined) return;
+      if (Math.round((target.grade - g.grade) * 10) < Math.round(LIMIT.gradeGap * 10) || g.dong >= target.dong) return;
+      if (!hasPolicy(policy, c.sgg)) { missing[c.sgg] = 1; return; }
       c.sizes.forEach(function (s) {
         if (!s.med || s.area < (u.minArea || 0) || !candidateOk(c, s, u)) return;
-        var live = requiredCash(policy, c.sgg, s.med, s.area, { mode: "live", moving: u.moving, income: u.income, otherDebtPay: u.otherDebtPay, rate: u.rate });
+        var live = requiredCash(policy, c.sgg, s.med, s.area, o);
         var gap = gapAllowed(policy, c.sgg) && s.jeonse ? requiredCash(policy, c.sgg, s.med, s.area, { mode: "gap", jeonse: s.jeonse }) : null;
-        cands.push({ c: c, s: s, grade: g, price: s.med, cash: live.cash, gapCash: gap ? gap.cash : null, low: s.n6 < 3 });
+        cands.push({ c: c, s: s, grade: g.grade, dong: g.dong, own: g.own, price: s.med, cash: live.cash, loan: live.loan, gapCash: gap ? gap.cash : null });
       });
     });
-    var mine = requiredCash(policy, target.sgg, target.price, target.area, { mode: "live", moving: u.moving, income: u.income, otherDebtPay: u.otherDebtPay, rate: u.rate });
-    var byTotal = null, byCash = null;
-    cands.forEach(function (x) {
-      if (!byTotal || x.price < byTotal.price) byTotal = x;
-      if (!byCash || x.cash < byCash.cash) byCash = x;
+    cands.sort(function (a, b) { return a.cash - b.cash || a.grade - b.grade; });
+    var reach = cands.filter(function (x) { return x.cash <= mine.cash; }).sort(function (a, b) { return a.grade - b.grade || b.cash - a.cash; });
+    var byPrice = cands.slice().sort(function (a, b) { return a.price - b.price; });
+    var few = cands.length < LIMIT.minCandidates;
+    var limit = few ? null : byPrice[Math.floor(byPrice.length * LIMIT.percentile)].price;
+    return { target: target, mine: mine, list: cands, reach: reach, best: reach[0] || null, lowest: byPrice[0] || null,
+      few: few, limit: limit, signal: limit !== null && target.price >= limit, noPolicy: Object.keys(missing) };
+  }
+
+  /* 월 상환액(원리금 균등, 만원) */
+  function monthlyPay(loan, pct, years) { return loan > 0 ? Math.round(loan / annuityFactor(pct, years) / 12) : 0; }
+
+  /* 세 가지 순서를 같은 조건으로 나란히 계산한다. least는 부족액이 가장 작은 순서(같으면 여럿). */
+  var ORDERS = [["sell_first", "먼저 팔고 사기"], ["buy_first", "먼저 사고 팔기"], ["rent_out", "지금 집은 세 주고 이사"]];
+  function topRisk(policy, u, r) {
+    var m = policy.rules.dispose_months;
+    if (r.order === "sell_first") return r.overlap ? "매수 잔금이 매도 잔금보다 빨라 그 사이 2주택이 된다" : "판 뒤 살 집을 찾는 동안 상급지 시세가 오를 수 있다";
+    if (r.order === "rent_out") return "주담대 없이 사야 하고, 처분 기한을 넘기면 양도세 비과세를 못 받는다";
+    var bridge = Math.max(0, r.need.cash - (u.cash || 0));
+    return m + "개월 안에 지금 집을 못 팔면 대출이 회수된다" + (bridge > 0 ? ". 팔기 전 잔금에 " + wonText(bridge) + "원이 먼저 필요하다" : "");
+  }
+  function compareOrders(policy, u, target) {
+    var rows = ORDERS.map(function (o) {
+      var r = scenario(policy, u, target, o[0]);
+      return { order: o[0], label: o[1], need: r.need.cash, shortfall: r.shortfall, loan: r.need.loan,
+        monthly: monthlyPay(r.need.loan, u.rate || 4, policy.loan.term_years),
+        deadline: r.overlap ? r.deadline.cases.map(function (c) { return (c.label ? c.label + " " : "") + deadlineText(c); }).join(" / ") : "해당 없음(두 집을 함께 갖지 않음)",
+        risk: topRisk(policy, u, r), result: r };
     });
-    cands.sort(function (a, b) { return a.cash - b.cash; });
-    return { target: target, mine: mine, byTotal: byTotal, byCash: byCash, list: cands,
-      totalSignal: byTotal ? target.price >= byTotal.price : null,
-      cashSignal: byCash ? mine.cash >= byCash.cash : null };
+    var min = Math.min.apply(null, rows.map(function (r) { return r.shortfall; }));
+    rows.forEach(function (r) { r.least = r.shortfall === min; });
+    return rows;
+  }
+  /* 금리 ±1%p, 매도가 ±10%일 때의 부족액과 월 상환액 */
+  function sensitivity(policy, u, target, order) {
+    var rate = u.rate || 4;
+    return [["지금 조건", {}], ["금리 +1%p", { rate: rate + 1 }], ["금리 −1%p", { rate: Math.max(0, rate - 1) }],
+      ["매도가 +10%", { sellPrice: Math.round((u.sellPrice || 0) * 1.1) }], ["매도가 −10%", { sellPrice: Math.round((u.sellPrice || 0) * 0.9) }]].map(function (x) {
+      var v = Object.assign({}, u, { rate: rate }, x[1]), r = scenario(policy, v, target, order);
+      return { label: x[0], shortfall: r.shortfall, loan: r.need.loan, monthly: monthlyPay(r.need.loan, v.rate, policy.loan.term_years) };
+    });
   }
 
   var API = { loanLimit: loanLimit, acqTax: acqTax, brokerFee: brokerFee, requiredCash: requiredCash, effectivePolicy: effectivePolicy,
-    gapAllowed: gapAllowed, myFunds: myFunds, scenario: scenario, gradeOf: gradeOf, candidateOk: candidateOk, priceGrade: priceGrade, computeGrades: computeGrades, limitPrice: limitPrice, addMonths: addMonths, wonText: wonText,
+    gapAllowed: gapAllowed, myFunds: myFunds, scenario: scenario, gradeOf: gradeOf, candidateOk: candidateOk, priceGrade: priceGrade, computeGrades: computeGrades, limitPrice: limitPrice, LIMIT: LIMIT, complexGrade: complexGrade, gradesFor: gradesFor, hasPolicy: hasPolicy,
+    monthlyPay: monthlyPay, compareOrders: compareOrders, sensitivity: sensitivity, addMonths: addMonths, wonText: wonText,
     annuityFactor: annuityFactor,
     disposalDeadline: disposalDeadline, deadlineText: deadlineText, policyStatus: policyStatus };
   if (typeof module !== "undefined" && module.exports) module.exports = API;

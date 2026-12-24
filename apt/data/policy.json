@@ -7,7 +7,14 @@
     "11170": {"name": "용산구", "toheo": true, "toheo_until": "2027-06-30", "adjusted": true, "speculative": true},
     "11590": {"name": "동작구", "toheo": true, "toheo_until": "2027-06-30", "adjusted": true, "speculative": true},
     "11740": {"name": "강동구", "toheo": true, "toheo_until": "2027-06-30", "adjusted": true, "speculative": true},
-    "41465": {"name": "용인 수지구", "toheo": true, "toheo_until": "2027-06-30", "adjusted": true, "speculative": true}
+    "41465": {"name": "용인 수지구", "toheo": true, "toheo_until": "2027-06-30", "adjusted": true, "speculative": true},
+    "11680": {"name": "강남구", "toheo": true, "toheo_until": "2027-06-30", "adjusted": true, "speculative": true},
+    "11650": {"name": "서초구", "toheo": true, "toheo_until": "2027-06-30", "adjusted": true, "speculative": true},
+    "11710": {"name": "송파구", "toheo": true, "toheo_until": "2027-06-30", "adjusted": true, "speculative": true},
+    "11215": {"name": "광진구", "toheo": true, "toheo_until": "2027-06-30", "adjusted": true, "speculative": true},
+    "11560": {"name": "영등포구", "toheo": true, "toheo_until": "2027-06-30", "adjusted": true, "speculative": true},
+    "41135": {"name": "성남 분당구", "toheo": true, "toheo_until": "2027-06-30", "adjusted": true, "speculative": true},
+    "41290": {"name": "과천시", "toheo": true, "toheo_until": "2027-06-30", "adjusted": true, "speculative": true}
   },
   "loan": {
     "regulated": {

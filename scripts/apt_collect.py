@@ -692,11 +692,67 @@ def sample_deals(end_ym: str, cfg: dict) -> tuple[list[dict], list[dict]]:
 
 
 # ── main ─────────────────────────────────────────────────
+DETAIL_KEYS = ("m", "t", "j", "jt")  # 평형별 월별 값(매매 중위·건수, 전세 중위·건수). 지역별 파일에만 둔다
+
+
+def cx_change(c: dict) -> list:
+    """최근 6개월과 그 전 6개월의 ㎡당 실거래가 비교 [변화율, 최근 건수, 이전 건수]. 지도 점 색에 쓴다(map.js cxChange와 같은 식)."""
+    total = weight = 0.0
+    rn = pn = 0
+    for z in c["sizes"]:
+        n = len(z["m"])
+
+        def win(lo: int, hi: int) -> tuple[float | None, int]:
+            rows = [(z["m"][i] / z["area"], z["t"][i]) for i in range(max(0, lo), hi) if z["m"][i] and z["t"][i]]
+            k = sum(x[1] for x in rows)
+            return (sum(p * q for p, q in rows) / k if k else None), k
+        (r, rk), (p, pk) = win(n - 6, n), win(n - 12, n - 6)
+        rn, pn = rn + rk, pn + pk
+        if r and p:
+            total += (r / p - 1) * min(rk, pk)
+            weight += min(rk, pk)
+    return [round(total / weight, 4) if rn >= 3 and pn >= 3 and weight else None, rn, pn]
+
+
+def write_market(market: dict) -> None:
+    """첫 화면용 market.json에는 요약만 두고, 월별 값과 최근 거래는 cx/<시군구>.json으로 나눠 필요할 때 받게 한다."""
+    folder = OUT.parent / "cx"
+    folder.mkdir(exist_ok=True)
+    by: dict[str, dict] = {}
+    lite = []
+    for c in market["complexes"]:
+        by.setdefault(c["sgg"], {})[c["id"]] = {"recent": c.get("recent", []),
+                                               "z": {str(z["area"]): [z[k] for k in DETAIL_KEYS] for z in c["sizes"]}}
+        lite.append({**{k: v for k, v in c.items() if k != "recent"}, "chg": cx_change(c),
+                     "sizes": [{k: v for k, v in z.items() if k not in DETAIL_KEYS} for z in c["sizes"]]})
+    for sgg, cx in by.items():
+        (folder / f"{sgg}.json").write_text(json.dumps({"cx": cx}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    for old in folder.glob("*.json"):
+        if old.stem not in by:
+            old.unlink()
+    OUT.write_text(json.dumps({**market, "complexes": lite}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+
+
 def load_existing() -> dict | None:
+    """지난 market.json. 나눠 둔 지역별 상세를 다시 붙여 돌려준다(나누기 전 형식도 읽는다)."""
     try:
-        return json.loads(OUT.read_text(encoding="utf-8"))
+        market = json.loads(OUT.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
+    parts: dict[str, dict] = {}
+    for c in market.get("complexes", []):
+        if all("m" in z for z in c["sizes"]):
+            continue
+        if c["sgg"] not in parts:
+            p = OUT.parent / "cx" / f"{c['sgg']}.json"
+            parts[c["sgg"]] = json.loads(p.read_text(encoding="utf-8"))["cx"] if p.exists() else {}
+        d = parts[c["sgg"]].get(c["id"], {})
+        c.pop("chg", None)
+        c["recent"] = d.get("recent", [])
+        n = len(market.get("months", []))
+        for z in c["sizes"]:
+            z.update(zip(DETAIL_KEYS, d.get("z", {}).get(str(z["area"])) or [[None] * n, [0] * n, [None] * n, [0] * n]))
+    return market
 
 
 def josa(word: str, with_final: str, without: str) -> str:
@@ -760,7 +816,7 @@ def households_only() -> int:
     meta = prev.setdefault("meta", {})
     meta["warnings"] = compact_warnings([w for w in meta.get("warnings", []) if not w.startswith("세대수:")]
                                         + [redact(w, key) for w in warnings])
-    OUT.write_text(json.dumps(prev, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    write_market(prev)
     write_meta(prev)
     return 0
 
@@ -776,6 +832,10 @@ def main(argv: list[str]) -> int:
         return households_only()
 
     cfg = json.loads((DATA / "config.json").read_text(encoding="utf-8"))
+    missing = [r["code"] for r in cfg["regions"] if r["code"] not in json.loads((DATA / "policy.json").read_text(encoding="utf-8"))["regions"]]
+    if missing:
+        print(f"정책 표(policy.json)에 없는 지역: {', '.join(missing)}. 대출 규칙을 모르므로 수집하지 않는다.", file=sys.stderr)
+        return 1
     now = dt.datetime.now(KST)
     end_ym = a.end or now.strftime("%Y-%m")
     detail_codes = [r["code"] for r in cfg["regions"]]
@@ -853,7 +913,7 @@ def main(argv: list[str]) -> int:
                  "source": "예시 데이터(실제 시세 아님)" if a.sample else "국토교통부 아파트 매매·전월세 실거래 API"},
         **agg,
     }
-    OUT.write_text(json.dumps(market, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    write_market(market)
     write_meta(market)
     print(f"market.json: 단지 {len(market['complexes'])}개, 경고 {len(warnings)}건")
     return 0

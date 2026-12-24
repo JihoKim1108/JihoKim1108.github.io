@@ -6,13 +6,15 @@ import { readFileSync } from "node:fs";
 const require = createRequire(import.meta.url);
 const C = require("../apt/calc.js");
 const policy = JSON.parse(readFileSync(new URL("../apt/data/policy.json", import.meta.url)));
+const NONREG = JSON.parse(JSON.stringify(policy));
+NONREG.regions["90001"] = { name: "비규제", toheo: false, adjusted: false, speculative: false };
 
 test("대출 한도: 규제지역 LTV 40%와 금액 상한 중 낮은 쪽", () => {
   assert.equal(C.loanLimit(policy, "11440", 100000).limit, 40000);       // 10억 → LTV 4억 < 상한 6억
   assert.equal(C.loanLimit(policy, "11440", 200000).limit, 40000);       // 20억 → LTV 8억, 상한 4억
   assert.equal(C.loanLimit(policy, "11440", 300000).limit, 20000);       // 30억 → 상한 2억
   assert.equal(C.loanLimit(policy, "11440", 150000).cap, 60000);         // 15억 이하 구간
-  assert.equal(C.loanLimit(policy, "99999", 100000).limit, 60000);       // 비규제 수도권: LTV 7억, 상한 6억
+  assert.equal(C.loanLimit(NONREG, "90001", 100000).limit, 60000);       // 비규제 수도권: LTV 7억, 상한 6억
 });
 
 test("DSR이 더 낮으면 DSR이 한도", () => {
@@ -68,17 +70,104 @@ test("급지 찾기: 단지 > 동 > 구", () => {
   assert.equal(C.gradeOf(g2, { sgg: "2", umd: "효창동", name: "B" }), null);
 });
 
-test("한계 시세: 상급지 중 최소 평형 이상에서 가장 싼 곳", () => {
-  const grades = [{ sgg: "11440", umd: "", name: "", grade: 3 }, { sgg: "11440", umd: "아현동", name: "", grade: 2 }];
-  const cx = [
-    { sgg: "11440", umd: "아현동", name: "A", sizes: [{ area: 59, med: 170000, n6: 5, n24: 15 }, { area: 84, med: 210000, n6: 5, n24: 15 }] },
-    { sgg: "11440", umd: "성산동", name: "B", sizes: [{ area: 84, med: 120000, n6: 5, n24: 30 }] },
-  ];
-  const t = { sgg: "11440", umd: "성산동", name: "B", area: 84, price: 175000, grade: 3 };
-  const r = C.limitPrice(policy, cx, grades, t, { minArea: 59 });
-  assert.equal(r.byTotal.price, 170000);
-  assert.equal(r.totalSignal, true);
-  assert.equal(C.limitPrice(policy, cx, grades, t, { minArea: 84 }).byTotal.price, 210000);
+/* 2026-12-23 갱신 자료를 고정한 fixture로 한계 시세 규칙을 지킨다. */
+const FX = JSON.parse(readFileSync(new URL("./fixtures/market-2026-12-23.json", import.meta.url)));
+const fxMarket = {
+  regions: FX.regions.map(([code, ppp6]) => ({ code, ppp6 })),
+  dongs: FX.dongs.map(([sgg, umd, p84, n, win]) => ({ sgg, umd, p84, n, win })),
+  complexes: FX.complexes.map(([sgg, umd, name, zs]) => ({ id: [sgg, umd, name].join("|"), sgg, umd, name,
+    sizes: zs.map(([area, med, n6, n24, jeonse]) => ({ area, med, n6, n24, jeonse })) })),
+};
+const fxGrades = C.computeGrades(fxMarket);
+const fxPpp = Object.fromEntries(FX.regions.filter((r) => r[1]));
+function fxLimit(name, price, area = 84) {
+  const c = fxMarket.complexes.find((x) => x.name.replace(/\s/g, "").startsWith(name)), g = C.gradesFor(fxGrades, c);
+  const r = C.limitPrice(policy, fxMarket.complexes, fxGrades, { sgg: c.sgg, umd: c.umd, name, area, price, grade: g.grade, dong: g.dong },
+    { minArea: 59, moving: 500, rate: 4.2, regionPpp: fxPpp });
+  return { g, r, names: r.reach.map((x) => x.c.name) };
+}
+
+test("한계 시세(12/23): 성복역롯데캐슬골드타운 84㎡ 18.4억", () => {
+  const { g, r, names } = fxLimit("성복역롯데캐슬골드타운", 184000);
+  assert.deepEqual([g.grade, g.dong, g.own], [3.1, 4.3, true]);
+  assert.equal(r.list.length, 96);
+  assert.equal(r.limit, 171600);
+  assert.equal(r.signal, true);
+  assert.deepEqual(names.slice(0, 2), ["공덕2삼성래미안", "한강삼성"]);
+  // 예전 규칙이 고르던 5억대 죽전 단지는 후보가 아니다
+  assert.ok(!r.list.some((x) => x.c.umd === "죽전동" || x.price < 100000));
+  assert.ok(r.reach.every((x) => x.cash <= r.mine.cash));
+});
+
+test("한계 시세(12/23): 고덕그라시움 84㎡ 24.975억", () => {
+  const { g, r, names } = fxLimit("고덕그라시움", 249750);
+  assert.deepEqual([g.grade, g.dong], [2.3, 2.8]);
+  assert.equal(r.list.length, 23);
+  assert.equal(r.limit, 223000);
+  assert.equal(names[0], "강촌");
+  assert.match(names[1], /옥수파크힐스/);
+});
+
+test("한계 시세(12/23): 래미안옥수리버젠은 후보가 모자라 값을 내지 않는다", () => {
+  const { g, r } = fxLimit("래미안옥수리버젠", 269000);
+  assert.deepEqual([g.grade, g.dong], [1.9, 2.3]);
+  assert.equal(r.list.length, 1);
+  assert.deepEqual([r.few, r.limit, r.signal], [true, null, false]);
+});
+
+test("한계 시세: 급지 0.1 차이나 동 급지가 낮은 곳은 상급지가 아니다", () => {
+  const cx = (umd, name, p84) => ({ sgg: "11440", umd, name, sizes: [{ area: 84, med: p84, n6: 5, n24: 30 }] });
+  const grades = [{ sgg: "11440", umd: "가동", grade: 2.5 }, { sgg: "11440", umd: "나동", grade: 3.5 }];
+  const t = { sgg: "11440", umd: "다동", area: 84, price: 200000, grade: 3, dong: 3 };
+  const run = (c) => C.limitPrice(policy, [c], grades, t, { minArea: 59 }).list.length;
+  assert.equal(C.complexGrade(cx("가동", "A", 207500)).grade, 2.9);
+  assert.equal(run(cx("가동", "A", 207500)), 0);
+  assert.equal(C.complexGrade(cx("가동", "B", 217000)).grade, 2.8);
+  assert.equal(run(cx("가동", "B", 217000)), 1);
+  assert.equal(run(cx("나동", "C", 250000)), 0);
+});
+
+test("단지 급지: 거래 3건 미만이면 동 급지를 쓰고 표시한다", () => {
+  const grades = [{ sgg: "11440", umd: "가동", grade: 3.3 }];
+  const c = (n6) => ({ sgg: "11440", umd: "가동", name: "A", sizes: [{ area: 84, med: 250000, n6 }, { area: 30, med: 90000, n6: 9 }] });
+  assert.deepEqual(C.gradesFor(grades, c(3)), { grade: 2.4, dong: 3.3, own: true, n: 3 });
+  assert.deepEqual(C.gradesFor(grades, c(2)), { grade: 3.3, dong: 3.3, own: false, n: 2 });
+});
+
+test("정책이 없는 지역은 비규제로 계산하지 않고 오류를 낸다", () => {
+  assert.throws(() => C.requiredCash(policy, "99999", 100000, 84, {}), /정책 정보가 없는 지역: 99999/);
+  assert.throws(() => C.gapAllowed(policy, "99999"), /정책 정보가 없는/);
+  const c = { sgg: "99999", umd: "가동", name: "A", sizes: [{ area: 84, med: 300000, n6: 5, n24: 30 }] };
+  const r = C.limitPrice(policy, [c], [{ sgg: "99999", umd: "가동", grade: 2 }], { sgg: "11440", area: 84, price: 200000, grade: 3, dong: 3 }, {});
+  assert.deepEqual([r.list.length, r.noPolicy], [0, ["99999"]]);
+});
+
+test("수집 지역과 정책 지역이 같다", () => {
+  const cfg = JSON.parse(readFileSync(new URL("../apt/data/config.json", import.meta.url)));
+  assert.deepEqual(cfg.regions.map((r) => r.code).sort(), Object.keys(policy.regions).sort());
+  cfg.regions.forEach((r) => assert.equal(policy.regions[r.code].name, r.name));
+  for (const code of ["11680", "11650", "11710", "11215", "11560", "41135", "41290"]) assert.equal(policy.regions[code].toheo_until, "2027-06-30");
+});
+
+test("순서 비교: 세 순서의 부족액·월 상환액·기한과 가장 적게 드는 순서", () => {
+  const u = { cash: 30000, sellPrice: 180000, existingLoan: 30000, myJeonse: 60000, rate: 4.2, homeSgg: "41465", moving: 500 };
+  const rows = C.compareOrders(policy, u, { sgg: "11440", area: 59, price: 170000 });
+  assert.deepEqual(rows.map((r) => r.order), ["sell_first", "buy_first", "rent_out"]);
+  assert.deepEqual(rows.map((r) => r.least), [true, true, false]);
+  assert.equal(rows[2].loan, 0); assert.equal(rows[2].monthly, 0);
+  assert.equal(rows[0].loan, 40000); assert.equal(rows[0].monthly, 196);   // 4억·4.2%·30년
+  assert.match(rows[1].risk, /6개월 안에/);
+  assert.match(rows[0].deadline, /해당 없음/); assert.match(rows[2].deadline, /2년/);
+});
+
+test("민감도: 금리는 월 상환액을, 매도가는 부족액을 바꾼다", () => {
+  const u = { cash: 30000, sellPrice: 180000, existingLoan: 30000, rate: 4.2, homeSgg: "41465", moving: 500 };
+  const [base, up, down, more, less] = C.sensitivity(policy, u, { sgg: "11440", area: 59, price: 170000 }, "sell_first");
+  assert.ok(up.monthly > base.monthly && down.monthly < base.monthly && up.shortfall === base.shortfall);
+  assert.ok(more.shortfall < base.shortfall && less.shortfall > base.shortfall && more.monthly === base.monthly);
+  // 연소득을 넣으면 금리가 DSR 한도도 바꾼다
+  const s2 = C.sensitivity(policy, { ...u, income: 6000 }, { sgg: "11440", area: 59, price: 170000 }, "sell_first");
+  assert.ok(s2[1].loan < s2[0].loan && s2[1].shortfall > s2[0].shortfall);
 });
 
 test("한계 시세 후보 거르기: 표본·단지 규모·지역 시세", () => {
@@ -130,8 +219,6 @@ test("동·구 급지 계산: 6개월 → 12개월 → 미정", () => {
   assert.equal(C.gradeOf(g, { sgg: "11111", umd: "다동", name: "C" }), null); // 거래 적은 동은 구 급지로 메우지 않는다
 });
 
-const NONREG = JSON.parse(JSON.stringify(policy));
-NONREG.regions["90001"] = { name: "비규제", toheo: false, adjusted: false, speculative: false };
 const years = (q, p = NONREG) => { const c = C.disposalDeadline(p, q).cases[0]; return [c.gains.years, c.acq.years]; };
 const both = { homeSgg: "41465", newSgg: "11440" };
 
