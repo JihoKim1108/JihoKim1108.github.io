@@ -248,14 +248,26 @@ def test_households_only_keeps_trades_and_skips_trade_api(tmp_path, monkeypatch)
     assert got["meta"]["warnings"] == ["다른 경고", "세대수: 새 경고"]
 
 
-def test_compact_warnings_groups_region_failures():
+def test_compact_warnings_uses_names_and_hides_raw_errors():
+    names = {"11140": "중구", "11215": "광진구", "41430": "의왕시", "41820": "가평군"}
+    raw = "41430 수집 실패, 지난 데이터 유지: 41430 2025-03: ('Connection aborted.', ConnectionResetError(104, 'Connection reset by peer'))"
+    assert ac.compact_warnings([raw], names) == ["의왕시는 새 데이터를 받지 못해 이전 값을 표시합니다."]
     ws = [f"{c} 수집 실패, 지난 데이터 유지: {c} 2024-11: 429 Client Error: Too Many Requests for url: x" for c in ("11140", "11215")]
-    ws += ["41111 수집 실패, 지난 데이터 유지: timeout", "41113 수집 실패, 지난 데이터 유지: timeout", "세대수: 멈췄다"]
-    got = ac.compact_warnings(ws)
-    assert got[0].startswith("국토부 실거래 API 하루 호출 한도에 걸려 시군구 2곳")
-    assert got[1].startswith("시군구 2곳 수집 실패, 지난 데이터 유지 (41111, 41113)")
-    assert got[2] == "세대수: 멈췄다"
+    ws += ["41820 수집 실패, 지난 데이터 유지: timeout", "41590(옛 코드) 수집 실패: HTTPError(500)", "세대수: 멈췄다"]
+    got = ac.compact_warnings(ws, names)
+    assert got == ["하루 호출 한도에 걸려 중구·광진구는 이전 값을 표시합니다. 다음 날 다시 받습니다.",
+                   "가평군은 새 데이터를 받지 못해 이전 값을 표시합니다.",
+                   "행정구역이 나뉘기 전 거래 일부를 받지 못했습니다.", "세대수: 멈췄다"]
+    many = ac.compact_warnings([f"{c} 수집 실패, 지난 데이터 유지: x" for c in names], names)
+    assert many == ["중구·광진구·의왕시 등 4곳은 새 데이터를 받지 못해 이전 값을 표시합니다."]
     assert ac.compact_warnings(["다른 경고"]) == ["다른 경고"]
+
+
+def test_small_meta_file_matches_market():
+    data = Path(ac.__file__).resolve().parents[1] / "apt" / "data"
+    meta = json.loads((data / "meta.json").read_text(encoding="utf-8"))
+    assert (data / "meta.json").stat().st_size < 2000
+    assert {"generated_at", "sample", "stale_regions"} <= set(meta)
 
 
 def test_short_reason_keeps_public_warnings_short():

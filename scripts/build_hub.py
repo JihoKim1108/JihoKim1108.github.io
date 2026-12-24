@@ -9,7 +9,7 @@ SOURCES = ("<p>FRED(미 세인트루이스 연준), 한국거래소(KRX OPEN API
            "FactSet Earnings Insight(S&amp;P 500 이익·밸류에이션), 국토교통부 실거래가 공개 API. 가공·해석은 본 사이트의 책임이며, 원천 데이터는 게시하지 않는다.</p>")
 DISCLAIMER = ("<p>정보 제공용이며 투자 권유가 아니다. 특정 종목·상품의 매수·매도 의견이나 목표주가를 제시하지 않는다. "
               "AI가 생성한 해석은 틀릴 수 있다. 미국 에이전트 출력은 공개 저작 기반 프레임워크를 적용한 AI 생성물이며 해당 인물의 실제 견해가 아니다.</p>")
-GENERATED = "<p>매주 토요일 아침 자동 발행. 이번 주 리포트 카드는 각 보고서의 최신 회차를 바로 불러온다.</p>"
+GENERATED = "<p>미국·한국 리포트는 매주 토요일 발행 예정이고 부동산은 매일 갱신한다. 카드는 각 보고서의 최신 회차를 바로 불러온다.</p>"
 
 APT_SOURCES = ("<p>국토교통부 아파트 매매·전월세 실거래가 공개 API(공공데이터포털). 매물·호가는 수집하지 않는다. "
                "정책 표는 정부 발표를 보고 직접 갱신한다. 지도 경계는 통계청 SGIS 행정동 경계(공공누리 제1유형)를 vuski/admdongkor가 가공한 자료(CC BY 4.0)를 단순화해 쓰고, "
@@ -35,10 +35,12 @@ def compose(template: str, cur: str, sources: str, disclaimer: str, generated: s
 
 
 def build() -> str:
-    return compose("index.template.html", "CUR_HOME", SOURCES, DISCLAIMER, GENERATED)
+    html = compose("index.template.html", "CUR_HOME", SOURCES, DISCLAIMER, GENERATED)
+    h = hashlib.sha256((ROOT / "assets" / "hub.js").read_bytes()).hexdigest()[:8]
+    return html.replace('"/assets/hub.js"', f'"/assets/hub.js?v={h}"')
 
 
-def bust(html: str, names=("apt.css", "app.js", "fav.js", "map.js", "charthover.js")) -> str:
+def bust(html: str, names=("apt.css", "calc.js", "app.js", "fav.js", "map.js", "charthover.js")) -> str:
     """Pin /apt/ asset URLs to a content hash so a deploy reaches browsers that cached the old files."""
     for n in names:
         h = hashlib.sha256((ROOT / "apt" / n).read_bytes()).hexdigest()[:8]

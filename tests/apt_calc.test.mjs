@@ -129,3 +129,84 @@ test("동·구 급지 계산: 6개월 → 12개월 → 미정", () => {
   assert.equal(C.gradeOf(g, { sgg: "11111", umd: "가동", name: "A" }), 2.4);
   assert.equal(C.gradeOf(g, { sgg: "11111", umd: "다동", name: "C" }), null); // 거래 적은 동은 구 급지로 메우지 않는다
 });
+
+const NONREG = JSON.parse(JSON.stringify(policy));
+NONREG.regions["90001"] = { name: "비규제", toheo: false, adjusted: false, speculative: false };
+const years = (q, p = NONREG) => { const c = C.disposalDeadline(p, q).cases[0]; return [c.gains.years, c.acq.years]; };
+const both = { homeSgg: "41465", newSgg: "11440" };
+
+test("일시적 2주택: 두 집이 모두 조정대상지역일 때만 2년", () => {
+  assert.deepEqual(years({ ...both, acquired: "2027-03-31" }), [2, 2]);
+  assert.deepEqual(years({ homeSgg: "90001", newSgg: "11440", acquired: "2027-03-31" }), [3, 3]);
+  assert.deepEqual(years({ homeSgg: "41465", newSgg: "90001", acquired: "2027-03-31" }), [3, 3]);
+  assert.deepEqual(years({ homeSgg: "90001", newSgg: "90001", acquired: "2027-03-31" }), [3, 3]);
+});
+
+test("일시적 2주택: 양도세 경계일 (취득 8/3·8/4, 계약 8/3·8/4, 양도 9/30·10/1)", () => {
+  assert.equal(years({ ...both, acquired: "2026-08-03" })[0], 3);
+  assert.equal(years({ ...both, acquired: "2026-08-04" })[0], 2);
+  assert.equal(years({ ...both, acquired: "2026-12-01", contract: "2026-08-03" })[0], 3);
+  assert.equal(years({ ...both, acquired: "2026-12-01", contract: "2026-08-04" })[0], 2);
+  assert.equal(years({ ...both, acquired: "2026-08-10", sold: "2026-09-30" })[0], 3);
+  assert.equal(years({ ...both, acquired: "2026-08-10", sold: "2026-10-01" })[0], 2);
+});
+
+test("일시적 2주택: 취득세 경계일 (취득 9/30·10/1, 계약 8/26·8/27)", () => {
+  assert.equal(years({ ...both, acquired: "2026-09-30" })[1], 3);
+  assert.equal(years({ ...both, acquired: "2026-10-01" })[1], 2);
+  assert.equal(years({ ...both, acquired: "2026-12-01", contract: "2026-08-26" })[1], 3);
+  assert.equal(years({ ...both, acquired: "2026-12-01", contract: "2026-08-27" })[1], 2);
+  const d = C.disposalDeadline(policy, { ...both, acquired: "2026-12-01", contract: "2026-08-20" }).cases[0];
+  assert.deepEqual([d.gains.date, d.acq.date], ["2028-12-01", "2029-12-01"]);
+  assert.equal(C.deadlineText(d), "양도세 2년, 취득세 3년");
+});
+
+test("지금 집 지역을 모르면 두 경우를 모두 보여준다", () => {
+  const d = C.disposalDeadline(policy, { homeSgg: null, newSgg: "11440", acquired: "2027-03-31" });
+  assert.equal(d.known, false);
+  assert.deepEqual(d.cases.map((c) => c.gains.date), ["2029-03-31", "2030-03-31"]);
+  assert.match(d.cases[0].label, /지금 집이 조정대상지역이면/);
+  // 새 집이 조정대상지역이 아니면 지금 집 지역과 상관없이 3년이다
+  assert.equal(C.disposalDeadline(NONREG, { homeSgg: null, newSgg: "90001" }).known, true);
+});
+
+test("세 가지 순서가 같은 기한 함수를 쓰고 개편안 문구가 없다", () => {
+  const u = { cash: 30000, sellPrice: 100000, myJeonse: 50000, buyClose: "2027-03-31", sellClose: "2027-06-30", homeSgg: "41465" };
+  const t = { sgg: "11590", area: 84, price: 200000 };
+  for (const o of ["sell_first", "buy_first", "rent_out"]) {
+    const r = C.scenario(policy, u, t, o);
+    assert.ok(r.timeline.some(([d, l]) => d === "2029-03-31" && l.includes("일시적 2주택")), o);
+    assert.ok(r.risks.some((x) => x.includes("양도세·취득세 모두 2년")), o);
+    assert.doesNotMatch(JSON.stringify(r), /개편안|국회/);
+  }
+  const s = C.scenario(policy, { ...u, sellClose: "2027-02-28" }, t, "sell_first");
+  assert.equal(s.overlap, false);
+  assert.ok(!s.timeline.some(([, l]) => l.includes("일시적 2주택")));
+});
+
+test("정책 만료: 30일 전부터 곧 만료, 지나면 오래됨", () => {
+  const st = (d) => C.policyStatus(policy, d).state;
+  assert.equal(st("2027-05-30"), "ok");
+  assert.equal(st("2027-05-31"), "soon");
+  assert.equal(st("2027-06-30"), "soon");
+  assert.equal(st("2027-07-01"), "expired");
+});
+
+test("정책 데이터: 출처와 확인일이 있고 옛 문구가 없다", () => {
+  assert.ok(policy.sources.filter((s) => s.url && s.checked).length >= 4);
+  assert.ok(policy.sources.every((s) => !s.url || (/^https:/.test(s.url) && s.checked)));
+  assert.doesNotMatch(JSON.stringify(policy), /발표할 예정|미확인|12월 말/);
+  assert.equal(policy.rules.toheo_acquire_months, 4);
+  assert.equal(policy.rules.mortgage_move_in_months, 6);
+});
+
+test("홈 카드: 예정일보다 2일 넘게 늦으면 갱신 지연", () => {
+  const H = require("../assets/hub.js");
+  assert.equal(H.lastDue("weekly", "2026-12-24"), "2026-12-19");
+  assert.equal(H.lastDue("weekly", "2026-12-26"), "2026-12-26");
+  assert.equal(H.overdue("weekly", "2026-12-12", "2026-12-21"), false);  // 이틀까지는 기다린다
+  assert.equal(H.overdue("weekly", "2026-12-12", "2026-12-22"), true);
+  assert.equal(H.overdue("weekly", "2026-12-18", "2026-12-24"), false);  // 데이터 기준일(금)
+  assert.equal(H.overdue("daily", "2026-12-22T10:30+09:00", "2026-12-24"), false);
+  assert.equal(H.overdue("daily", "2026-12-21T10:30+09:00", "2026-12-24"), true);
+});
