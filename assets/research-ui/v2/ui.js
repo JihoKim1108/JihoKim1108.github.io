@@ -149,22 +149,29 @@
   // ── long tables: show the first n rows and a "show all" button ─
   function moreRows(table, n, label, exact) {
     if (!table || !table.tBodies.length) return;
-    var rows = table.tBodies[0].rows;
-    if (rows.length <= n + (exact ? 0 : 2)) return;
-    for (var i = n; i < rows.length; i++) rows[i].setAttribute("data-more-hidden", "");
+    var all = Array.prototype.slice.call(table.tBodies[0].rows), mid = all.filter(function (r) { return r.classList.contains("ru-mid"); });
+    var opt = exact && !!table.querySelector("td.ru-opt");     // 휴대폰에서 뺀 열이 있으면 행이 적어도 펼치기 단추를 둔다
+    var rows = mid.length && exact ? mid : all.slice(n);
+    if (all.length <= n + (exact ? 0 : 2) && !mid.length) rows = [];
+    if (!rows.length && !opt) return;
+    function set(open) {
+      rows.forEach(function (r) { if (open) r.removeAttribute("data-more-hidden"); else r.setAttribute("data-more-hidden", ""); });
+      if (open) table.setAttribute("data-all", ""); else table.removeAttribute("data-all");
+    }
+    set(false);
     var wrap = table.closest(".ru-table-wrap") || table;
     var box = document.createElement("div");
     box.className = "ru-more";
     var btn = document.createElement("button");
     btn.type = "button"; btn.className = "ru-btn";
-    var all = (label || "전체 보기") + " (" + rows.length + ")";
-    btn.textContent = all;
+    var text = (rows.length ? (label || "전체 보기") + " (" + all.length + ")" : "모든 항목 보기");
+    btn.textContent = text;
     btn.setAttribute("aria-expanded", "false");
     btn.addEventListener("click", function () {
       var open = btn.getAttribute("aria-expanded") === "true";
-      for (var k = n; k < rows.length; k++) { if (open) rows[k].setAttribute("data-more-hidden", ""); else rows[k].removeAttribute("data-more-hidden"); }
+      set(!open);
       btn.setAttribute("aria-expanded", open ? "false" : "true");
-      btn.textContent = open ? all : "접기";
+      btn.textContent = open ? text : "접기";
       if (open) wrap.scrollIntoView({ block: "nearest" });
     });
     box.appendChild(btn);

@@ -310,7 +310,7 @@ html.js .ru-fn-list { display: none; }
   .ru-table.ru-compact td:first-child::before, .ru-table.ru-compact td[data-label=""]::before, .ru-table.ru-compact td:not([data-label])::before { content: none; }
   .ru-table.ru-compact tr:has(td.ru-act) { position: relative; }
   .ru-table.ru-compact td.ru-act:not(.apt-fav-act) { position: absolute; right: var(--ru-s3); bottom: 6px; }
-  .ru-table.ru-compact td.ru-opt { display: none; }
+  html.js .ru-table:not([data-all]) td.ru-opt, html.js .ru-table:not([data-all]) th.ru-opt { display: none; }
   .ru-table.ru-compact caption { display: block; padding: var(--ru-s2) var(--ru-s4); }
 }
 /* 결론 → 달라진 점 → 핵심 숫자 */
@@ -340,6 +340,19 @@ html.js .ru-fn-list { display: none; }
 }
 /* 문단 끝에 하나로 묶은 근거 */
 .ru-fn-btn[data-count] { vertical-align: baseline; font-size: var(--ru-fs-12); font-weight: 600; padding: 1px 7px; margin-left: 4px; border: 1px solid var(--ru-border); border-radius: 999px; background: var(--ru-surface); white-space: nowrap; }
+/* 전문용어 첫 등장 풀이 */
+.ru-gloss { color: var(--ru-text-2); font-size: .875em; font-weight: 400; }
+/* 좁은 칸의 숫자 띠: 휴대폰에서는 한 줄에 하나씩 */
+@media (max-width: 640px) {
+  .ru-kpis.ru-kpis-list { display: block; border: 1px solid var(--ru-border); border-radius: var(--ru-radius); background: var(--ru-surface); padding: 0 var(--ru-s4); }
+  .ru-kpis-list .ru-kpi { display: grid; grid-template-columns: 1fr auto; gap: 0 var(--ru-s3); padding: var(--ru-s2) 0; border: 0; border-bottom: 1px solid var(--ru-border); border-radius: 0; box-shadow: none; background: none; }
+  .ru-kpis-list .ru-kpi:last-child { border-bottom: 0; }
+  .ru-kpis-list .ru-kpi-label { align-self: center; font-size: var(--ru-fs-14); }
+  .ru-kpis-list .ru-kpi-value { font-size: 18px; text-align: right; }
+  .ru-kpis-list .ru-kpi-src { margin: 0; }
+  .ru-kpis-list .ru-kpi > :nth-child(3) { text-align: right; grid-column: 2; grid-row: 2; }
+  .ru-kpis-list .ru-kpi > :nth-child(4) { grid-column: 1; grid-row: 2; }
+}
 /* 누르는 범위: 보이는 크기는 그대로 두고 44px까지 넓힌다 */
 .ru-fn-btn { position: relative; }
 .ru-fn-btn::after { content: ""; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
@@ -357,6 +370,7 @@ html.js .ru-fn-list { display: none; }
 }
 @media print {
   .ru-table tr[data-more-hidden] { display: table-row !important; }
+  html.js .ru-table td.ru-opt, html.js .ru-table th.ru-opt { display: table-cell !important; }
   .ru-more { display: none !important; }
   .ru-fn-btn[data-count] { display: none !important; }
 }

@@ -121,6 +121,7 @@
       h("caption", { class: "ru-small ru-muted", text: "관심 단지 " + list.length + "곳 · 담은 순서" }),
       h("thead", null, [h("tr", null, heads.map(function (t) { return h("th", { scope: "col", class: num[t] ? "num" : null, text: t }); }))]),
       h("tbody", null, list.map(row))])]));
+    if (window.ResearchUI) window.ResearchUI.phoneRows(out.querySelector("table"), 5, "모두 보기");
   }
 
   function start(data) { if (S) return; S = data; render(); }

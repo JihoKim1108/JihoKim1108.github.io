@@ -6,8 +6,8 @@ v1에서 바뀐 점: 라이트 기본(시스템 설정 따름), 테마 순서 �
 
 휴대폰에서 짧게 읽기(2026-12): 새 컴포넌트를 만들기 전에 아래를 먼저 쓴다.
 
-- `.ru-table.ru-compact`: 640px 이하에서 한 행을 2~3줄로 줄인다. `td[data-label]`이 이름표, `td.ru-opt`는 휴대폰에서 빼는 열, `td.ru-act`는 단추 칸.
-- `<table data-phone-rows="5" data-more-label="전체 보기">`: 휴대폰에서 위 5행만 보이고 단추로 펼친다. 스크립트에서는 `ResearchUI.phoneRows(table, 5, label)`.
+- `.ru-table.ru-compact`: 640px 이하에서 한 행을 2~3줄로 줄인다. `td[data-label]`이 이름표, `td.ru-opt`는 휴대폰에서 먼저 빼는 열(펼치기 단추를 누르면 나온다. 단추는 `data-phone-rows`가 만든다), `td.ru-act`는 단추 칸.
+- `<table data-phone-rows="5" data-more-label="전체 보기">`: 휴대폰에서 위 5행만 보이고 단추로 펼친다. 행에 `class="ru-mid"`가 있으면 그 행들을 접는다(위·아래만 먼저 보일 때). 스크립트에서는 `ResearchUI.phoneRows(table, 5, label)`.
 - `<details data-open-wide>`: 900px 이상에서는 펼쳐 둔다. 인쇄할 때는 모든 `details`와 숨긴 행이 펼쳐진다. 접힌 곳을 가리키는 `#앵커`로 들어오면 자동으로 연다.
 - `.ru-answer`(결론 한 문장), `.ru-facts`(핵심 숫자), `.ru-fn-btn[data-count]`(문단 끝 "근거 N개").
 - 목차 띠는 6개 이하. 오른쪽에 더 있으면 흐려진다. 누르는 영역은 44px 이상.

@@ -388,7 +388,8 @@
 
   function table(heads, rows, caption, more) {
     var numCols = { "평형": 1, "6개월 중위": 1, "필요 현금": 1, "부족액": 1, "대출액": 1, "월 상환액": 1, "이 집 대비": 1, "갭 모드": 1, "내 자금 대비": 1, "전세 중위": 1, "최근 12개월": 1, "전년 대비": 1, "해제 비율": 1, "신고가 비율": 1, "평당가": 1 };
-    if (more) window.setTimeout(function () { if (window.ResearchUI) window.ResearchUI[more.phone ? "phoneRows" : "moreRows"](tb, more.n, more.label, true); }, 0);
+    more = more || { n: 99, phone: true };
+    window.setTimeout(function () { if (window.ResearchUI) window.ResearchUI[more.phone ? "phoneRows" : "moreRows"](tb, more.n, more.label, true); }, 0);
     var tb = h("table", { class: "ru-table ru-compact" }, [
       caption ? h("caption", { text: caption }) : null,
       h("thead", null, [h("tr", null, heads.map(function (t) { return h("th", { class: numCols[t] ? "num" : null, scope: "col", text: t }); }))]),
@@ -677,9 +678,7 @@
         h("td", { class: "num", "data-label": "전년 대비" }, [yoy === null ? "–" : h("span", { class: "ru-chg " + (yoy > 0 ? "up" : yoy < 0 ? "down" : "flat"), text: (yoy > 0 ? "+" : yoy < 0 ? "−" : "") + Math.abs(yoy * 100).toFixed(1) + "%" })]),
         h("td", { class: "num ru-opt", "data-label": "해제 비율", text: pct(r.cancel_ratio) }), h("td", { class: "num", "data-label": "신고가", text: pct(r.newhigh_ratio) }),
         h("td", { class: "ru-opt", "data-label": "월별 거래" }, [spark(r.monthly, vw && vw[1])])]);
-    })));
-    var narrow = window.matchMedia && window.matchMedia("(max-width: 640px)").matches;
-    if (window.ResearchUI && window.ResearchUI.moreRows) window.ResearchUI.moreRows(out.querySelector("table"), narrow ? 5 : 10, "전체 지역 보기");
+    }), null, { n: window.matchMedia && window.matchMedia("(max-width: 640px)").matches ? 5 : 10, label: "전체 지역 보기" }));
   }
   function spark(monthly, lastFull) {
     var W = 120, H = 28, max = Math.max.apply(null, monthly.map(function (m) { return m.n; }).concat(1)), bw = W / monthly.length;

@@ -2,10 +2,10 @@
  "name": "research-ui",
  "version": "v2",
  "files": {
-  "README.md": "d947fcce5ae15e943a250e72ac03cab224699f50d05017562ac55c71667449f3",
+  "README.md": "00ddfa9e274952ffe9f29b4d5160654de1a690d10f0bdeb75ea17ebae96af267",
   "base.css": "2c8b43a28ba6c563446b3c95e2acf312cf4cbc3f363cacfefc47d7133e1976d4",
   "charts.css": "56d888e6c33e157b65a4f24890610e6a24bfed1c5a1eca14788ec05569791a1a",
-  "components.css": "342ece308f36df6550edce9da83f73557eeee62234752fd0f798dc721f44b1c3",
+  "components.css": "7e582d663ec23fd335cc75d83f63ce19ded50e650d387fd14fe2a0dda8b00a90",
   "favicon.svg": "0b1ff4676ace66f3ac50bc0e6e0a92bd73bb3b79d310c146cfe12fb72f92bac0",
   "fonts/LICENSE-Pretendard.txt": "b04538c9abec39a3db75108cf0af0fd9c77032fe8aa2cf38345b4d250e98e38e",
   "fonts/Pretendard-Bold.subset.woff2": "78eb71c33101ee7d4f8d1b777d193a12d00f8a296e712a8c417cf27abe946397",
@@ -15,7 +15,7 @@
   "partials/site-footer.html": "08aea6e1b708462e3a65fe886946a37f9040df972ab18f130997239ef9c5364f",
   "partials/site-header.html": "d9b60facabb22a9872dc9423fd75e01b95e6fe7933377169cef346d2f6eb8553",
   "tokens.css": "432fb02a1f646863749eea0e3c2a074e1725df61cd08dd94dfcf7224c574dc8f",
-  "ui.js": "3188bca636fabd54e3385f739039b332f0b748e3a5c26b0fd7b7e4bdb644c4a6"
+  "ui.js": "5240af0bb9e281266a77cb91a6fdd979976d7db23f26e49c4ea761ac9192874b"
  },
- "css_hash": "544b69cf22ada462"
+ "css_hash": "031afa25a7ca50ce"
 }
