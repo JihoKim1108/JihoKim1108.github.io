@@ -313,3 +313,14 @@ def test_kapt_match_loose_strips_place_words_and_keeps_phase():
     assert ac.kapt_match_loose(c("상일동", "고덕센트럴IPARK"), lst) == ["A4"]
     assert ac.kapt_match_loose(c("금호동1가", "벽산"), lst) == ["A5"]
     assert ac.kapt_match_loose(c("다른동", "현대"), lst) == []
+
+
+def test_home_card_numbers_come_from_the_regions():
+    months = [{"ym": "2026-09", "n": 10}, {"ym": "2026-10", "n": 15}, {"ym": "2026-11", "n": 1}, {"ym": "2026-12", "n": 0}]
+    m = {"meta": {"end_ym": "2026-12", "stale_regions": ["2"]}, "regions": [
+        {"code": "1", "n12": 120, "prev12": 100, "ppp_yoy": 0.1, "monthly": months},
+        {"code": "2", "n12": 999, "prev12": 1, "ppp_yoy": 0.1, "monthly": months}]}
+    c = ac.home_card(m)
+    assert "20% 늘었다" in c["headline"]
+    assert c["facts"][0]["value"].startswith("120건") and c["facts"][1]["value"] == "1/1 지역"
+    assert c["change"] == "10월 거래 15건, 9월보다 ▲ +50.0%"

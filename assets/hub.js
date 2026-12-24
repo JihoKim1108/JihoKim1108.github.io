@@ -44,14 +44,30 @@
       el.appendChild(document.createTextNode(" ")); el.appendChild(tag);
     }
   }
+  /* 핵심 숫자 2개와 직전 대비 변화 1개. 값이 없는 옛 형식이면 요약 문장을 그대로 둔다. */
+  function facts(card, d) {
+    var ul = card.querySelector(".ru-facts"), ch = card.querySelector(".ru-hub-change"), list = (d && Array.isArray(d.facts) ? d.facts : []).filter(function (x) { return x && x.label && x.value; }).slice(0, 2);
+    while (ul.firstChild) ul.removeChild(ul.firstChild);
+    list.forEach(function (x) {
+      var li = document.createElement("li"), a = document.createElement("span"), b = document.createElement("b");
+      a.textContent = x.label; b.textContent = x.value; li.appendChild(a); li.appendChild(b); ul.appendChild(li);
+    });
+    ul.hidden = !list.length;
+    ch.hidden = !(d && d.change);
+    ch.textContent = "";
+    if (d && d.change) { var s = document.createElement("b"); s.textContent = "직전 대비 "; ch.appendChild(s); ch.appendChild(document.createTextNode(d.change)); }
+    return list.length > 0;
+  }
   function report(card) {
     var q = function (c) { return card.querySelector(c); };
     card.setAttribute("data-state", "loading");
     getJSON(card.getAttribute("data-hub-src")).then(function (d) {
       if (!d || !d.title || !d.url) throw new Error("형식 오류");
-      q(".ru-latest-title").textContent = d.title;
+      q(".ru-latest-title").textContent = d.headline || d.title;
       q(".ru-latest-meta").textContent = [d.label, d.date].filter(Boolean).join(" · ");
-      q(".ru-latest-summary").textContent = (d.hold ? "이번 주 발행 지연 · " + d.hold.reason + " 아래는 직전 회차다. " : "") + (d.summary || "");
+      var has = facts(card, d), hold = d.hold ? "이번 주 발행 지연 · " + d.hold.reason + " 아래는 직전 회차다. " : "";
+      q(".ru-latest-summary").textContent = hold + (has ? "" : d.summary || "");
+      q(".ru-latest-summary").hidden = has && !hold;
       q(".ru-latest-link").setAttribute("href", d.url);
       showWhen(card, "weekly", d.published || d.date, d.hold);
       card.setAttribute("data-state", "ok");
@@ -66,6 +82,10 @@
     getJSON(card.getAttribute("data-apt-meta")).then(function (m) {
       if (m.sample) { card.querySelector("[data-hub-when]").textContent = "예시 데이터 · 실거래 연결 전"; return; }
       showWhen(card, "daily", m.generated_at);
+      if (m.card && m.card.headline && facts(card, m.card)) {
+        card.querySelector(".ru-latest-title").textContent = m.card.headline;
+        card.querySelector(".ru-latest-summary").hidden = true;
+      }
     }).catch(function () { /* 카드의 고정 문구를 그대로 둔다 */ });
   }
   function init() {

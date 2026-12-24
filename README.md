@@ -17,10 +17,11 @@
 | `apt/data/market.json` | 단지·평형별 6개월 중위 시세, 거래량, 전세 중위(첫 화면에 필요한 요약) | `scripts/apt_collect.py`가 매일 생성 |
 | `apt/data/cx/<시군구>.json` | 단지 월별 중위·건수와 최근 거래. 그래프나 단지 패널을 열 때 그 지역만 받는다 | 위와 같음 |
 | `apt/data/config.json` | 단지까지 집계할 지역(`regions`), 수도권 지도에 지표를 낼 지역(`map_regions`, LAWD_CD), 기준 단지 5곳 | 직접 |
-| `apt/data/meta.json` | 갱신 시각만 담은 작은 파일(홈 카드용) | `scripts/apt_collect.py`가 매일 생성 |
+| `apt/data/meta.json` | 갱신 시각과 홈 카드의 결론·숫자(작은 파일) | `scripts/apt_collect.py`가 매일 생성 |
 | `apt/data/policy.json` | 지역별 토허·조정·투기과열, 대출 규칙, 일시적 2주택 처분 기한, 출처 URL과 확인일 | 정책 발표 때 직접. 토허 만료 30일 전부터 페이지에 자동으로 경고가 뜬다 |
 | `apt/calc.js` | 대출 한도, 취득세, 중개보수, 필요 현금, 한계 시세, 시나리오 | |
-| `apt/app.js`, `apt/apt.css` | 화면 | |
+| `apt/search.js` | 단지 검색(부분 일치, 못 찾은 이유), 미입력과 0원 구분, 금액 표기 | |
+| `apt/app.js`, `apt/apt.css` | 화면. 순서는 내 조건 → 결과 → 갈 수 있는 곳 → 시나리오 → 지도 → 단지·지역 → 정책 | |
 | `apt/map.js` | 수도권 급지 지도(지역·단지를 누르면 평당가·실거래가·거래량 추이) | |
 | `apt/data/geo/` | 시군구·시도·행정동 경계(통계청 SGIS, vuski/admdongkor 가공, CC BY 4.0). 출처와 다시 만드는 법은 `SOURCE.md` | 경계가 바뀔 때 직접 |
 | `apt/vendor/leaflet/` | Leaflet 1.9.4(BSD-2). 배경 지도 타일 없이 경계만 그린다 | |

@@ -31,7 +31,7 @@
   function $(id) { return document.getElementById(id); }
   function clear(el) { while (el.firstChild) el.removeChild(el.firstChild); return el; }
   function won(v) { return v === null || v === undefined || isNaN(v) ? "–" : C.wonText(v); }
-  function pct(v, sign) { return v === null || v === undefined ? "–" : (sign && v > 0 ? "+" : "") + (v * 100).toFixed(1) + "%"; }
+  function pct(v, sign) { return v === null || v === undefined ? "–" : (v < 0 ? "−" : sign && v > 0 ? "+" : "") + Math.abs(v * 100).toFixed(1) + "%"; }
   function getGeo(name) { return fetch(GEO + name).then(function (r) { if (!r.ok) throw new Error(name + " " + r.status); return r.json(); }); }
 
   /* 법정동(실거래 umd)과 행정동(경계) 이름을 같은 열쇠로: 이촌1동·이촌동 → 이촌, 금호4가동·금호동4가 → 금호.
@@ -251,6 +251,8 @@
         btn.innerHTML = on ? "&#x2715;" : "&#x26F6;";
       }
       if (on) M.map.scrollWheelZoom.enable();
+      if (TOUCH) M.map.dragging[on ? "enable" : "disable"]();
+      $("apt-map-hint").hidden = !TOUCH || on;
       setTimeout(function () { M.map.invalidateSize(); }, 60);
     }
     function enter() {
@@ -264,6 +266,7 @@
       if (fsEl()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); }
       apply(false);
     }
+    M.exitFull = function () { if (isOn()) exit(); };
     var Ctl = L.Control.extend({
       options: { position: "topleft" },
       onAdd: function () {
@@ -281,7 +284,11 @@
     function sync() { if (!fsEl() && isOn() && native && !document.documentElement.classList.contains("apt-m-noscroll")) apply(false); else if (isOn()) apply(true); }
     document.addEventListener("fullscreenchange", sync);
     document.addEventListener("webkitfullscreenchange", sync);
-    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && isOn() && !fsEl()) apply(false); });
+    document.addEventListener("keydown", function (e) {
+      if (e.key !== "Escape") return;
+      if (isOn() && !fsEl()) apply(false);
+      else if ($("apt-map-panel").contains(document.activeElement) && M.sel && M.sel.type !== "home") { renderHome(); restyle(); $("apt-map").focus({ preventScroll: true }); }
+    });
   }
 
   /* 지하철 노선: transit.json의 paths(OpenStreetMap 선로 모양)를 노선 색으로 그린다. paths가 없으면 edges(이웃 역끼리 곧게 이은 선)로.
@@ -328,10 +335,12 @@
     });
   }
 
+  // 손가락 한 번으로 페이지를 내리다 지도에 걸리지 않게, 터치 화면에서는 두 손가락으로만 움직인다(전체화면은 예외).
+  var TOUCH = !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
   function build() {
     var L = window.L, el = $("apt-map");
     if (!L || !el) { if (el) el.textContent = "지도 라이브러리를 불러오지 못했다."; return; }
-    M.map = L.map(el, { zoomSnap: 0.5, minZoom: 8, maxZoom: 17, maxBounds: [[36.4, 125.4], [38.7, 128.4]], attributionControl: true, preferCanvas: false, scrollWheelZoom: false })
+    M.map = L.map(el, { zoomSnap: 0.5, minZoom: 8, maxZoom: 17, maxBounds: [[36.4, 125.4], [38.7, 128.4]], attributionControl: true, preferCanvas: false, scrollWheelZoom: false, dragging: !TOUCH })
       .fitBounds(CAPITAL, { padding: [8, 8] });
     // 페이지를 스크롤하다 지도에 걸리지 않게, 지도를 한 번 누른 뒤에만 휠 확대를 켠다.
     M.map.on("click focus", function () { M.map.scrollWheelZoom.enable(); });
@@ -560,7 +569,19 @@
   }
 
   /* ── 오른쪽 패널 ────────────────────────────────────── */
-  function panel() { return clear($("apt-map-panel")); }
+  /* 휴대폰: 고른 지역·단지는 아래에서 올라오는 패널로 보인다. 처음 안내(home)는 지도 아래에 그대로 둔다. */
+  function sheet(on) { $("apt-map-panel").classList.toggle("apt-m-sheet", !!on); }
+  function panel(home) {
+    var p = clear($("apt-map-panel"));
+    sheet(!home);
+    p.scrollTop = 0;
+    if (!home) {
+      var x = h("button", { type: "button", class: "apt-m-close", "aria-label": "패널 닫기", text: "✕" });
+      x.addEventListener("click", function () { renderHome(); restyle(); $("apt-map").focus({ preventScroll: true }); });
+      p.appendChild(x);
+    }
+    return p;
+  }
   function drawFavs() {
     if (!M.favs || !window.AptFav) return;
     M.favs.clearLayers();
@@ -578,7 +599,7 @@
   }
   function renderHome() {
     M.sel = { type: "home" };
-    var p = panel(), rs = M.S.market.regions.slice();
+    var p = panel(true), rs = M.S.market.regions.slice();
     p.appendChild(h("h3", { class: "apt-m-h", text: "지역이나 단지를 눌러 보세요" }));
     p.appendChild(h("p", { class: "ru-muted", text: "색은 위에서 고른 지표다. 확대하면 행정동 급지와 단지 점이 보인다. 점 크기는 24개월 거래 건수, 점 색은 최근 6개월 ㎡당 시세 등락(빨강 상승, 파랑 하락)이다." }));
     var top = rs.filter(function (r) { return r.ppp_yoy !== null && r.ppp_yoy !== undefined; })
@@ -809,6 +830,7 @@
     p.appendChild(h("p", { class: "apt-m-chline" }, [h("span", { class: "apt-m-dot apt-m-ch-" + chKey(ch.v) }),
       ch.v === null ? "시세 등락 판단 보류: 최근 6개월 " + ch.rn + "건, 그 전 6개월 " + ch.pn + "건으로 거래가 적다(각각 " + CH_MIN + "건 이상일 때 계산)."
         : "㎡당 시세 " + pct(ch.v, true) + " (" + cw.recent + " " + ch.rn + "건, " + cw.prev + " " + ch.pn + "건 비교)"]));
+    complexActions(p, c, z);
     // 평형별 시세: 평형마다 6개월 중위·평당가·전세 중위를 한 표로. 평형을 누르면 아래 값과 그래프가 그 평형으로 바뀐다.
     p.appendChild(h("p", { class: "apt-m-sub", text: "평형별 시세 (평형을 누르면 아래 그래프가 바뀐다)" }));
     var sb = h("tbody");
@@ -833,7 +855,6 @@
     p.appendChild(later);
     M.S.detail(c.sgg).then(function () { clear(later); complexMore(later, c, z); })
       .catch(function () { clear(later).appendChild(h("p", { class: "ru-muted", text: "월별 시세를 불러오지 못했다. 다시 눌러 달라." })); });
-    complexActions(p, c, z);
   }
   function complexMore(p, c, z) {
     p.appendChild(complexChart(c, z));
@@ -850,21 +871,16 @@
   }
   function complexActions(p, c, z) {
     var id = c.id;
-    var go = h("button", { type: "button", class: "ru-btn", text: "이 단지로 한계 시세 보기" });
-    go.addEventListener("click", function () {
-      var f = $("apt-target");
-      if (!f) return;
-      f.elements.tComplex.value = c.label;
-      f.elements.tComplex.dispatchEvent(new Event("change", { bubbles: true }));
-      var sel = f.elements.tArea; if (sel) { sel.value = String(z.area); sel.dispatchEvent(new Event("change", { bubbles: true })); }
-      var sec = $("limit"); if (sec && sec.scrollIntoView) sec.scrollIntoView({ behavior: "smooth", block: "start" });
+    var actions = [["my", "지금 집으로"], ["t", "비교할 집으로"]].map(function (x) {
+      var go = h("button", { type: "button", class: "ru-btn", text: x[1] });
+      go.addEventListener("click", function () { if (M.exitFull) M.exitFull(); sheet(false); M.S.setHome(x[0], c, z.area); });
+      return go;
     });
-    var actions = [go];
     if (window.AptFav) {
       var on = window.AptFav.has(id);
       var fav = h("button", { type: "button", class: "ru-btn apt-m-favbtn", "aria-pressed": on ? "true" : "false", text: on ? "★ 관심 단지에서 빼기" : "☆ 관심 단지에 담기" });
       fav.addEventListener("click", function () { if (window.AptFav.has(id)) window.AptFav.remove(id); else window.AptFav.add(id, z.area, c.name); });
-      actions.unshift(fav);
+      actions.push(fav);
     }
     p.appendChild(h("div", { class: "apt-m-actions" }, actions));
     var pl = M.places && M.places.p && M.places.p[id];
