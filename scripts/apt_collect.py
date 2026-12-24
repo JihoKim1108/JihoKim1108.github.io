@@ -699,28 +699,53 @@ def load_existing() -> dict | None:
         return None
 
 
-def compact_warnings(ws: list[str]) -> list[str]:
-    """시군구별 수집 실패 경고를 한 줄로 묶는다. 호출 한도(429)는 따로 알기 쉽게 적는다."""
+def josa(word: str, with_final: str, without: str) -> str:
+    """받침이 있으면 with_final, 없으면 without을 붙인다 (의왕시는, 가평군은)."""
+    last = ord(word[-1]) if word else 0
+    return word + (with_final if 0xAC00 <= last <= 0xD7A3 and (last - 0xAC00) % 28 else without)
+
+
+def name_list(codes: list[str], names: dict[str, str]) -> str:
+    got = [names.get(c, c) for c in codes]
+    return "·".join(got) if len(got) <= 3 else "·".join(got[:3]) + f" 등 {len(got)}곳"
+
+
+def compact_warnings(ws: list[str], names: dict[str, str] | None = None) -> list[str]:
+    """시군구별 수집 실패 경고를 지역 이름으로 묶는다. 예외 원문은 싣지 않는다(실행 기록에만 남는다)."""
+    names = names or {}
     fail = re.compile(r"^(\d{5}) 수집 실패, 지난 데이터 유지: (.*)$", re.S)
-    limited, other, rest = [], [], []
+    limited, other, rest, old = [], [], [], False
     for w in ws:
         m = fail.match(w)
-        if not m:
-            rest.append(w)
-        elif "429" in m.group(2) or "Too Many Requests" in m.group(2):
-            limited.append(m.group(1))
+        if m:
+            hit_limit = "429" in m.group(2) or "Too Many Requests" in m.group(2)
+            (limited if hit_limit else other).append(m.group(1))
+        elif re.match(r"^\d{5}\(옛 코드\) 수집 실패", w):
+            old = True
         else:
-            other.append((m.group(1), m.group(2)))
+            rest.append(w)
     out = []
     if limited:
-        out.append(f"국토부 실거래 API 하루 호출 한도에 걸려 시군구 {len(limited)}곳은 지난 수집 값을 그대로 썼다. "
-                   "다음 날 수집에서 다시 받는다")
-    if len(other) == 1:
-        out.append(f"{other[0][0]} 수집 실패, 지난 데이터 유지: {other[0][1][:160]}")
-    elif other:
-        out.append(f"시군구 {len(other)}곳 수집 실패, 지난 데이터 유지 ({', '.join(c for c, _ in other[:8])}"
-                   f"{' 등' if len(other) > 8 else ''}). 첫 오류: {other[0][1][:160]}")
+        out.append("하루 호출 한도에 걸려 " + josa(name_list(limited, names), "은", "는") + " 이전 값을 표시합니다. 다음 날 다시 받습니다.")
+    if other:
+        out.append(josa(name_list(other, names), "은", "는") + " 새 데이터를 받지 못해 이전 값을 표시합니다.")
+    if old:
+        out.append("행정구역이 나뉘기 전 거래 일부를 받지 못했습니다.")
     return out + rest
+
+
+def region_names(cfg: dict) -> dict[str, str]:
+    return {r["code"]: r["name"] for r in cfg.get("map_regions", []) + cfg.get("regions", [])}
+
+
+def write_meta(market: dict) -> dict:
+    """홈 카드용 작은 파일. 큰 market.json을 받지 않고도 갱신 시각을 보여 준다."""
+    m = market["meta"]
+    meta = {"generated_at": m.get("generated_at"), "sample": bool(m.get("sample")), "end_ym": m.get("end_ym"),
+            "stale_regions": m.get("stale_regions", []), "regions": len(market.get("regions", [])),
+            "complexes": len(market.get("complexes", []))}
+    (OUT.parent / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    return meta
 
 
 def households_only() -> int:
@@ -736,6 +761,7 @@ def households_only() -> int:
     meta["warnings"] = compact_warnings([w for w in meta.get("warnings", []) if not w.startswith("세대수:")]
                                         + [redact(w, key) for w in warnings])
     OUT.write_text(json.dumps(prev, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    write_meta(prev)
     return 0
 
 
@@ -793,12 +819,13 @@ def main(argv: list[str]) -> int:
                 ot, _ = fetch_region(key, oldc, trade_months, [])
             except Exception as e:  # noqa: BLE001
                 warnings.append(f"{oldc}(옛 코드) 수집 실패: {e}")
+                print(f"{oldc}(옛 코드): 실패 {redact(e, key)}", file=sys.stderr)
                 continue
             moved, dropped = assign_split(ot, [t for t in trades if t["sgg"] in cands], cands, geo)
             trades += moved
             print(f"{oldc}(옛 코드): {len(ot)}건 중 {len(moved)}건을 {','.join(cands)}로 옮김, {dropped}건 버림")
             if dropped:
-                warnings.append(f"{oldc}(옛 코드) 거래 {dropped}건은 새 시군구를 정하지 못해 뺐다")
+                warnings.append(f"행정구역이 나뉘기 전 거래 {dropped}건은 새 시군구를 정하지 못해 뺐습니다.")
 
     agg = aggregate(trades, rents, end_ym, cfg, ok_codes, [c for c in ok_codes if c in detail_codes])
     prev = load_existing()
@@ -811,7 +838,7 @@ def main(argv: list[str]) -> int:
                 agg["benchmarks"][label] = k
     if not a.sample:
         attach_households(key, agg["complexes"], warnings)
-    names = {r["code"]: r["name"] for r in cfg.get("map_regions", []) + cfg["regions"]}
+    names = region_names(cfg)
     for r in agg["regions"]:
         r["name"] = names.get(r["code"], r["code"])
     agg["regions"].sort(key=lambda r: codes.index(r["code"]) if r["code"] in codes else 99)
@@ -822,11 +849,12 @@ def main(argv: list[str]) -> int:
     market = {
         "meta": {"generated_at": now.isoformat(timespec="minutes"), "sample": a.sample, "end_ym": end_ym,
                  "trade_from": trade_months[0], "rent_from": rent_months[0], "median_months": cfg.get("median_months", 6),
-                 "stale_regions": stale, "warnings": compact_warnings([redact(w, None if a.sample else key) for w in warnings]),
+                 "stale_regions": stale, "warnings": compact_warnings([redact(w, None if a.sample else key) for w in warnings], region_names(cfg)),
                  "source": "예시 데이터(실제 시세 아님)" if a.sample else "국토교통부 아파트 매매·전월세 실거래 API"},
         **agg,
     }
     OUT.write_text(json.dumps(market, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    write_meta(market)
     print(f"market.json: 단지 {len(market['complexes'])}개, 경고 {len(warnings)}건")
     return 0
 

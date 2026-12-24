@@ -162,3 +162,55 @@ def test_hub_is_built_from_partials():
     assert out.returncode == 0
     html = (ROOT / "index.html").read_text(encoding="utf-8")
     assert 'id="site-header"' in html and 'id="site-footer"' in html and "{{" not in html
+
+
+def test_published_pages_have_no_internal_text():
+    for page in ("index.html", "apt/index.html"):
+        html = (ROOT / page).read_text(encoding="utf-8")
+        for bad in ("계산 필요", "ConnectionResetError", "Traceback", "E Fact", "{{", "개편안대로면", "재지정 결과에 따라"):
+            assert bad not in html, (page, bad)
+
+
+def test_home_loads_small_meta_not_market(server, browser):
+    pg = browser.new_page()
+    urls = []
+    pg.on("request", lambda r: urls.append(r.url))
+    pg.goto(server + "/index.html")
+    pg.wait_for_function("document.getElementById('apt-when').textContent.includes('마지막 갱신')")
+    assert "매일 갱신" in pg.text_content("#apt-when")
+    assert any(u.endswith("/apt/data/meta.json") for u in urls) and not any("market.json" in u for u in urls)
+    pg.close()
+
+
+def _market(stale):
+    m = json.loads((ROOT / "apt/data/market.json").read_text(encoding="utf-8"))
+    m["meta"]["stale_regions"] = stale
+    m["meta"]["warnings"] = [f"{c} 수집 실패, 지난 데이터 유지: ConnectionResetError(104, 'x')" for c in stale]
+    return json.dumps(m, ensure_ascii=False)
+
+
+@pytest.mark.parametrize("stale,loud,text", [("41430", False, "의왕시는"), ("11440", True, "마포구는")])
+def test_apt_failed_region_is_named_and_raw_error_hidden(server, browser, stale, loud, text):
+    pg = browser.new_page()
+    body = _market([stale])
+    pg.route("**/market.json", lambda r: r.fulfill(status=200, content_type="application/json", body=body))
+    pg.goto(server + "/apt/index.html")
+    pg.wait_for_function("document.getElementById('apt-data-when').textContent.includes('갱신')")
+    assert pg.is_visible("#apt-warn") is loud
+    where = "#apt-warn-text" if loud else "#apt-data-note"
+    assert text in pg.text_content(where) and "이전 값을 표시합니다" in pg.text_content(where)
+    assert "ConnectionResetError" not in pg.inner_text("body")
+    pg.close()
+
+
+@pytest.mark.parametrize("today,title", [("2027-05-01", None), ("2027-06-10", "곧 만료, 정책 확인 필요"), ("2027-07-02", "정책 정보가 오래됨")])
+def test_apt_policy_expiry_notice(server, browser, today, title):
+    ctx = browser.new_context()
+    pg = ctx.new_page()
+    pg.clock.set_fixed_time(today + "T03:00:00Z")
+    pg.goto(server + "/apt/index.html")
+    pg.wait_for_function("document.getElementById('apt-data-when').textContent.includes('갱신')")
+    assert pg.is_visible("#apt-policy-warn") is bool(title)
+    if title:
+        assert title in pg.text_content("#apt-policy-warn")
+    ctx.close()

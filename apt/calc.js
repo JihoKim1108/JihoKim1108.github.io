@@ -129,6 +129,72 @@
     return d.getFullYear() + "-" + mm + "-" + dd;
   }
 
+  /* 일시적 2주택 처분 기한. 양도세(소득세법 시행령 제155조)와 취득세(지방세법 시행령 제28조의5)를 따로 낸다.
+     q: {homeSgg, newSgg, contract, acquired, sold} — contract는 계약하고 계약금까지 낸 날. 모르면 비운다.
+     두 집이 모두 조정대상지역이고 적용 시작일 뒤면 2년, 아니면 3년. 시작일·경과규정은 policy.rules.temp_two_home에 있다.
+     지역을 모르거나 정책 표에 없으면 known=false로 두고 두 경우를 cases에 모두 담는다. */
+  function adjustedOf(policy, sgg) {
+    var r = sgg ? (policy.regions || {})[sgg] : null;
+    return r ? !!r.adjusted : null;
+  }
+  function deadlineFor(policy, kind, bothAdjusted, q) {
+    var R = policy.rules.temp_two_home, rule = R[kind], short = bothAdjusted;
+    if (short && q.acquired && q.acquired < rule.acquired_from) short = false;
+    if (short && q.contract && q.contract <= rule.contract_by) short = false;
+    if (short && rule.sold_from && q.sold && q.sold < rule.sold_from) short = false;
+    var years = short ? R.short_years : R.years;
+    return { years: years, date: q.acquired ? addMonths(q.acquired, years * 12) : null, contractBy: rule.contract_by };
+  }
+  function disposalDeadline(policy, q) {
+    q = q || {};
+    var home = adjustedOf(policy, q.homeSgg), next = adjustedOf(policy, q.newSgg);
+    var one = function (both, label) {
+      return { label: label, both: both, gains: deadlineFor(policy, "gains_tax", both, q), acq: deadlineFor(policy, "acquisition_tax", both, q) };
+    };
+    if (home === false || next === false) return { known: true, cases: [one(false, "")] };
+    if (home === true && next === true) return { known: true, cases: [one(true, "")] };
+    var who = home === null && next === null ? "두 집이 모두" : home === null ? "지금 집이" : "새 집이";
+    return { known: false, cases: [one(true, who + " 조정대상지역이면"), one(false, who + " 조정대상지역이 아니면")] };
+  }
+  /* 한 경우의 기한을 한 줄로: "양도세·취득세 2년" 또는 "양도세 2년, 취득세 3년" */
+  function deadlineText(c) {
+    return c.gains.years === c.acq.years ? "양도세·취득세 모두 " + c.gains.years + "년" : "양도세 " + c.gains.years + "년, 취득세 " + c.acq.years + "년";
+  }
+  function deadlineTimeline(d) {
+    var out = [];
+    d.cases.forEach(function (c) {
+      var pre = c.label ? c.label + " " : "";
+      if (!c.gains.date) return;
+      if (c.gains.date === c.acq.date) out.push([c.gains.date, pre + "일시적 2주택 처분 기한(양도세·취득세 " + c.gains.years + "년)"]);
+      else {
+        out.push([c.gains.date, pre + "일시적 2주택 처분 기한(양도세 " + c.gains.years + "년)"]);
+        out.push([c.acq.date, pre + "일시적 2주택 처분 기한(취득세 " + c.acq.years + "년)"]);
+      }
+    });
+    return out;
+  }
+  function deadlineRisk(d, hasContract) {
+    var s = "새 집을 산 날부터 지금 집을 팔아야 하는 기한: " + d.cases.map(function (c) { return (c.label ? c.label + " " : "") + deadlineText(c); }).join(" / ") + ".";
+    var short = d.cases.some(function (c) { return c.both && (c.gains.years === 2 || c.acq.years === 2); });
+    if (short && !hasContract) {
+      var c0 = d.cases[0];
+      s += " 계약금을 " + c0.gains.contractBy + "까지 냈으면 양도세, " + c0.acq.contractBy + "까지 냈으면 취득세 기한이 3년이다.";
+    }
+    return s + " 넘기면 양도세 비과세를 못 받고 취득세가 중과될 수 있다.";
+  }
+
+  /* 정책 만료 점검: 토허 만료일이 warn_days 안이면 "soon", 지났으면 "expired" */
+  function policyStatus(policy, today) {
+    var warn = (policy.rules && policy.rules.expiry_warn_days) || 30, until = null;
+    Object.keys(policy.regions || {}).forEach(function (k) {
+      var r = policy.regions[k];
+      if (r.toheo && r.toheo_until && (!until || r.toheo_until < until)) until = r.toheo_until;
+    });
+    if (!until) return { state: "ok", until: null, days: null };
+    var days = Math.round((Date.parse(until + "T00:00:00Z") - Date.parse(today + "T00:00:00Z")) / 86400000);
+    return { state: days < 0 ? "expired" : days <= warn ? "soon" : "ok", until: until, days: days };
+  }
+
   /* 2년 실거주 시나리오 한 개 */
   function scenario(policy, u, target, order) {
     var funds = myFunds(u, order);
@@ -140,34 +206,40 @@
     var gap = (!toheo && target.jeonse) ? requiredCash(policy, target.sgg, target.price, target.area, { mode: "gap", jeonse: target.jeonse }) : null;
     var risks = [], timeline = [];
     var buyClose = u.buyClose || null, sellClose = u.sellClose || null;
+    // 먼저 팔고 사면 두 집을 함께 갖는 기간이 없다. 매수 잔금이 매도 잔금보다 빠르면 그때는 일시적 2주택이 된다.
+    var deadline = disposalDeadline(policy, { homeSgg: u.homeSgg, newSgg: target.sgg, contract: u.buyContract, acquired: buyClose, sold: sellClose });
+    var overlap = order !== "sell_first" || !!(buyClose && sellClose && buyClose < sellClose);
+    if (overlap) timeline = timeline.concat(deadlineTimeline(deadline));
 
     if (order === "sell_first") {
       if (sellClose) timeline.push([sellClose, "지금 집 잔금(매도 완료)"]);
       if (buyClose) timeline.push([buyClose, "새 집 잔금·전입"]);
       if (sellClose && buyClose && buyClose > sellClose) risks.push("매도 잔금과 매수 잔금 사이에 머물 곳이 필요하다.");
       risks.push("팔고 나서 살 집을 구하는 동안 상급지 시세가 오를 수 있다.");
+      if (overlap) risks.push("매수 잔금이 매도 잔금보다 빨라 그 사이 2주택이 된다. " + deadlineRisk(deadline, u.buyContract));
+      else risks.push("매도 잔금이 늦어져 새 집 잔금보다 뒤로 밀리면 일시적 2주택이 된다. " + deadlineRisk(deadline, u.buyContract));
     } else if (order === "buy_first") {
       if (buyClose) {
         timeline.push([buyClose, "새 집 잔금·주담대 실행·전입"]);
-        timeline.push([addMonths(buyClose, rules.dispose_months), "지금 집 처분(명의 이전) 기한"]);
+        timeline.push([addMonths(buyClose, rules.dispose_months), "지금 집 처분(명의 이전) 기한 · 주담대 조건"]);
       }
       risks.push("주담대 실행일부터 " + rules.dispose_months + "개월 안에 지금 집을 팔고 명의 이전까지 끝내야 한다. 못 하면 대출을 회수당하고 3년간 주택 관련 대출이 막힌다.");
+      risks.push("세금 기한은 따로 있다. " + deadlineRisk(deadline, u.buyContract));
       var bridge = Math.max(0, need.cash - (u.cash || 0));
       if (bridge > 0) risks.push("새 집 잔금 때 지금 집 매도대금이 아직 없으면 보유 현금 외에 " + wonText(bridge) + "원이 먼저 필요하다. 계약금·중도금·잔금 일정을 맞춰야 한다.");
       if (u.myHasTenant) risks.push("지금 집에 세입자가 있으면 실거주할 매수자를 찾기 어려워 처분 기한이 빠듯할 수 있다.");
     } else {
       if (buyClose) {
         timeline.push([buyClose, "새 집 잔금·전입"]);
-        timeline.push([addMonths(buyClose, rules.temp_two_home_years * 12), "일시적 2주택 처분 기한(현행 " + rules.temp_two_home_years + "년)"]);
-        timeline.push([addMonths(buyClose, rules.temp_two_home_years_proposed * 12), "개편안대로면 처분 기한(" + rules.temp_two_home_years_proposed + "년, 국회 통과 미확인)"]);
       }
       risks.push("수도권에서 1주택자가 지금 집을 처분하지 않고 집을 더 사면 주담대를 받을 수 없다고 보고 대출 없이 계산했다.");
-      risks.push("일시적 2주택 기한 안에 지금 집을 팔아야 취득세·양도세가 1주택 기준으로 적용된다. 기한을 넘기면 조정지역 2주택 취득세 중과 대상이 될 수 있다.");
+      risks.push(deadlineRisk(deadline, u.buyContract));
     }
     if (toheo && buyClose) timeline.push([addMonths(buyClose, rules.residence_years * 12), rules.residence_years + "년 실거주 의무 끝(이후 매도·임대 가능)"]);
-    if (toheo) risks.push("토지거래허가구역이라 허가 뒤 " + rules.residence_years + "년 동안 직접 살아야 하고, 그동안 팔거나 세를 줄 수 없다.");
+    if (toheo) risks.push("토지거래허가구역이라 허가 뒤 " + rules.residence_years + "년 동안 직접 살아야 하고, 그동안 팔거나 세를 줄 수 없다. " + (rules.toheo_move_in_note || ""));
+    if (loanAllowed && need.loan > 0) risks.push("주담대를 받으면 실행일부터 " + rules.mortgage_move_in_months + "개월 안에 전입해야 한다. 토지거래허가의 취득·입주 기한과는 다른 의무다.");
     timeline = timeline.filter(function (t) { return t[0]; }).sort(function (a, b) { return a[0] < b[0] ? -1 : 1; });
-    return { order: order, funds: funds, need: need, gap: gap, shortfall: need.cash - funds.total, toheo: toheo, risks: risks, timeline: timeline };
+    return { order: order, funds: funds, need: need, gap: gap, shortfall: need.cash - funds.total, toheo: toheo, deadline: deadline, overlap: overlap, risks: risks, timeline: timeline };
   }
 
   /* 급지: grades = [{sgg, umd, name, grade}] → 단지 → 동 → 구 순서 */
@@ -297,7 +369,8 @@
 
   var API = { loanLimit: loanLimit, acqTax: acqTax, brokerFee: brokerFee, requiredCash: requiredCash, effectivePolicy: effectivePolicy,
     gapAllowed: gapAllowed, myFunds: myFunds, scenario: scenario, gradeOf: gradeOf, candidateOk: candidateOk, priceGrade: priceGrade, computeGrades: computeGrades, limitPrice: limitPrice, addMonths: addMonths, wonText: wonText,
-    annuityFactor: annuityFactor };
+    annuityFactor: annuityFactor,
+    disposalDeadline: disposalDeadline, deadlineText: deadlineText, policyStatus: policyStatus };
   if (typeof module !== "undefined" && module.exports) module.exports = API;
   else root.AptCalc = API;
 })(this);

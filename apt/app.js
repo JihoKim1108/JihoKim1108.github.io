@@ -74,6 +74,7 @@
         var dl = clear($("apt-complex-list"));
         S.market.complexes.forEach(function (c) { dl.appendChild(h("option", { value: c.label })); });
         showMeta();
+        showPolicyStatus();
         restore();
         bind();
         render();
@@ -93,7 +94,35 @@
     if (m.sample) { pill.textContent = "예시 데이터"; pill.setAttribute("data-state", "warn"); }
     else { pill.textContent = "국토부 실거래"; pill.setAttribute("data-state", "ok"); }
     $("apt-data-when").textContent = "계약월 " + m.trade_from + " ~ " + m.end_ym + " · 갱신 " + m.generated_at.replace("T", " ").slice(0, 16);
-    if (m.warnings && m.warnings.length) { $("apt-warn").hidden = false; $("apt-warn-text").textContent = m.warnings.join(" / "); }
+    // 한계 시세 계산에 쓰는 지역이 실패했을 때만 눈에 띄게 알린다. 나머지는 갱신 시각 옆에 작게 적는다.
+    var detail = {}, stale = m.stale_regions || [];
+    (S.config.regions || []).forEach(function (r) { detail[r.code] = 1; });
+    var main = stale.filter(function (c) { return detail[c]; }), side = stale.filter(function (c) { return !detail[c]; });
+    $("apt-warn").hidden = !main.length;
+    if (main.length) $("apt-warn-text").textContent = "한계 시세 계산에 쓰는 " + staleText(main);
+    var notes = (side.length ? [staleText(side)] : []).concat((m.warnings || []).filter(function (w) {
+      // 지역 실패는 위에서 이름으로 적었고, 예전 형식의 오류 원문은 화면에 싣지 않는다.
+      return !/^\d{5}|이전 값을 표시|시군구 \d+곳|Error|Exception/.test(w);
+    }));
+    $("apt-data-note").textContent = notes.join(" ");
+  }
+  function staleText(codes) {
+    var names = codes.map(function (c) { return S.regionName[c] || c; });
+    var who = names.length > 3 ? names.slice(0, 3).join("·") + " 등 " + names.length + "곳" : names.join("·");
+    var last = who.charCodeAt(who.length - 1), batchim = last >= 0xAC00 && (last - 0xAC00) % 28 > 0;
+    return who + (batchim ? "은" : "는") + " 새 데이터를 받지 못해 이전 값을 표시합니다.";
+  }
+  function todayISO() { var d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+  /* 토허 만료 30일 전부터, 그리고 만료 뒤에 자동으로 경고한다. 정책 파일은 사람이 고치기 때문이다. */
+  function showPolicyStatus() {
+    var st = C.policyStatus(S.policy, todayISO()), box = $("apt-policy-warn");
+    box.hidden = st.state === "ok";
+    box.setAttribute("data-state", st.state);
+    if (st.state === "ok") return;
+    $("apt-policy-warn-title").textContent = st.state === "expired" ? "정책 정보가 오래됨" : "곧 만료, 정책 확인 필요";
+    $("apt-policy-warn-text").textContent = st.state === "expired"
+      ? "토지거래허가구역 지정이 " + st.until + "에 끝난 것으로 적혀 있다. 아래 계산은 그 전 정책 기준이다."
+      : "토지거래허가구역 지정이 " + st.until + "에 끝난다(" + st.days + "일 남음). 연장 여부를 확인해야 한다.";
   }
 
   /* ── inputs ──────────────────────────────────────────── */
@@ -159,7 +188,7 @@
   function userObj(u) {
     var my = myHome(u);
     var sellPrice = u.sellPrice !== null ? u.sellPrice : (my && my.z.med) || 0;
-    return Object.assign({}, u, { sellPrice: sellPrice, cash: u.cash || 0 });
+    return Object.assign({}, u, { sellPrice: sellPrice, cash: u.cash || 0, homeSgg: my ? my.c.sgg : null });
   }
   function calcOpts(u) { return { moving: u.moving || 0, income: u.income || 0, otherDebtPay: u.otherDebtPay || 0, rate: u.rate || 4 }; }
   /* 후보 거르기: 6개월 3건 이상, 단지 24개월 20건 이상, 지역 평당가의 60% 이상(calc.js candidateOk) */
@@ -401,15 +430,15 @@
     // policy switch compare
     var keep = C.scenario(S.policy, user, t, order), off = C.scenario(C.effectivePolicy(S.policy, true), user, t, order);
     var cmp = h("div", { class: "ru-grid-2" }, [
-      h("div", { class: "ru-card" }, [h("h3", { text: "토허 유지" }), h("p", { text: "실거주 필요 현금 " + won(keep.need.cash) + ". 전세 끼고 사기는 불가." })]),
-      h("div", { class: "ru-card" }, [h("h3", { text: "토허 해제 가정" }), h("p", { text: off.gap ? "실거주 " + won(off.need.cash) + " 또는 전세 끼고 " + won(off.gap.cash) + ". 차이 " + won(off.need.cash - off.gap.cash) + "이 전세 레버리지로 얻는 여유다." : "실거주 " + won(off.need.cash) + ". 이 평형의 최근 전세 거래가 없어 갭 모드를 계산하지 못했다." }),
+      h("div", { class: "ru-card" }, [h("h3", { text: "현행 유지" }), h("p", { text: "실거주 필요 현금 " + won(keep.need.cash) + ". 전세 끼고 사기는 불가." })]),
+      h("div", { class: "ru-card" }, [h("h3", { text: "해제 가정" }), h("p", { text: off.gap ? "실거주 " + won(off.need.cash) + " 또는 전세 끼고 " + won(off.gap.cash) + ". 차이 " + won(off.need.cash - off.gap.cash) + "이 전세 레버리지로 얻는 여유다." : "실거주 " + won(off.need.cash) + ". 이 평형의 최근 전세 거래가 없어 갭 모드를 계산하지 못했다." }),
         h("p", { class: "ru-small ru-muted", text: "조정대상지역·투기과열지구가 그대로라면 LTV 40%, 금액 상한, 소유권 이전 조건부 전세대출 금지는 남는다고 가정했다." })])]);
-    out.appendChild(h("h3", { text: "12월 말 토허 재지정 결과에 따라" }));
+    out.appendChild(h("h3", { text: "토허가 해제된다면" }));
     out.appendChild(cmp);
 
     out.appendChild(h("h3", { text: "일정" }));
     out.appendChild(r.timeline.length ? h("ol", { class: "apt-timeline" }, r.timeline.map(function (x) { return h("li", null, [h("time", { datetime: x[0], text: x[0] }), " " + x[1]]); }))
-      : h("p", { class: "ru-muted", text: "내 조건에 잔금일을 넣으면 실거주 종료일과 처분 기한을 계산한다." }));
+      : h("p", { class: "ru-muted", text: "내 조건에 매수 잔금일을 넣으면 실거주 종료일과 처분 기한을 날짜로 계산한다." }));
     out.appendChild(h("h3", { text: "확인할 위험" }));
     out.appendChild(h("ul", null, r.risks.map(function (x) { return h("li", { text: x }); })));
   }
@@ -516,7 +545,7 @@
 
   function renderPolicy(p) {
     var out = clear($("apt-pol-out"));
-    out.appendChild(h("p", { class: "ru-notice", text: S.policy.pending + " (정책 표 갱신 " + S.policy.updated + ")" }));
+    out.appendChild(h("p", { class: "ru-notice", text: S.policy.notice + " (정책 표 확인일 " + S.policy.updated + ")" }));
     var yes = function (b) { return b ? "예" : "아니오"; };
     out.appendChild(table(["지역", "토지거래허가", "조정대상", "투기과열", "주담대 규칙"], Object.keys(p.regions).map(function (k) {
       var r = p.regions[k], rule = (r.adjusted || r.speculative) ? p.loan.regulated : p.loan.capital_area;
@@ -524,7 +553,16 @@
         h("td", { "data-label": "조정대상", text: yes(r.adjusted) }), h("td", { "data-label": "투기과열", text: yes(r.speculative) }),
         h("td", { "data-label": "주담대 규칙", text: rule.label + " · LTV " + Math.round(rule.ltv * 100) + "%" })]);
     })));
-    out.appendChild(h("ul", { class: "ru-small ru-muted" }, S.policy.sources.map(function (x) { return h("li", { text: x }); })));
+    var R = S.policy.rules, T = R.temp_two_home;
+    out.appendChild(table(["의무·기한", "내용"], [
+      ["토지거래허가", "실거주 " + R.residence_years + "년. " + R.toheo_move_in_note],
+      ["주담대", "실행일부터 " + R.mortgage_move_in_months + "개월 안에 전입, 1주택자는 " + R.dispose_months + "개월 안에 지금 집 처분"],
+      ["일시적 2주택 · 양도세", "두 집이 모두 조정대상지역이면 " + T.short_years + "년, 아니면 " + T.years + "년. " + T.gains_tax.acquired_from + " 이후 새 집을 취득하고 " + T.gains_tax.sold_from + " 이후 지금 집을 팔 때 적용. " + T.gains_tax.contract_by + "까지 계약하고 계약금을 냈으면 " + T.years + "년"],
+      ["일시적 2주택 · 취득세", "두 집이 모두 조정대상지역이면 " + T.short_years + "년, 아니면 " + T.years + "년. " + T.acquisition_tax.acquired_from + " 이후 취득분부터 적용. " + T.acquisition_tax.contract_by + "까지 계약하고 계약금을 냈으면 " + T.years + "년"]
+    ].map(function (x) { return h("tr", null, [h("td", { "data-label": "구분", text: x[0] }), h("td", { "data-label": "내용", text: x[1] })]); })));
+    out.appendChild(h("ul", { class: "ru-small ru-muted" }, S.policy.sources.map(function (x) {
+      return h("li", null, [x.text + " ", x.url ? h("a", { href: x.url, rel: "noopener", text: "출처" }) : null, x.checked ? " · 확인 " + x.checked : " · 출처 URL 확인 필요"]);
+    })));
   }
 
   var lastW = 0, resizeT = null;
