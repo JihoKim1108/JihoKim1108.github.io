@@ -267,3 +267,71 @@ path.apt-m-cx.apt-m-shape:hover { stroke-width: 3; }
 .apt-row-least > td:first-child { box-shadow: inset 3px 0 0 var(--ru-accent, currentColor); }
 .apt-sc-more { margin-top: var(--ru-s4); }
 .apt-gpair { white-space: nowrap; }
+
+/* ── 3단계: 입력 → 결과 순서, 휴대폰에서 짧게 ───────────── */
+.apt-form-me { grid-template-columns: 1fr; }
+.apt-fs-main { padding: var(--ru-s4); gap: var(--ru-s4) var(--ru-s3); grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.apt-w2 { grid-column: 1 / -1; }
+.apt-fs-more { display: grid; gap: var(--ru-s4) var(--ru-s3); grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.apt-fs-more .apt-switch, .apt-fs-more .apt-check { grid-column: 1 / -1; }
+@media (min-width: 900px) {
+  .apt-fs-main { grid-template-columns: 2fr 1.2fr 1fr 1fr 1fr; padding: var(--ru-s5); }
+  .apt-w2 { grid-column: auto; }
+  .apt-fs-more { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.apt-more { margin: 0; }
+.apt-money { font-size: var(--ru-fs-12); font-weight: 600; color: var(--ru-accent); min-height: 1.5em; font-variant-numeric: tabular-nums; }
+.apt-cb { position: relative; display: block; }
+.apt-cb .apt-m-hits { max-height: 320px; overflow-y: auto; font-weight: 400; }
+.apt-cb-msg { display: block; font-size: var(--ru-fs-12); font-weight: 400; color: var(--ru-text-2); }
+.apt-cb-msg:not(:empty) { margin-top: 6px; }
+.apt-fav-add .apt-cb { flex: 1; min-width: 0; }
+.apt-restored { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ru-s2) var(--ru-s3); margin: 0 0 var(--ru-s3); font-size: var(--ru-fs-14); color: var(--ru-text-2); }
+.apt-restored[hidden], #apt-order[hidden] { display: none; }
+.apt-jump { margin-top: var(--ru-s3); }
+.apt-ask { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ru-s2) var(--ru-s3); }
+.apt-vs th[scope=row] { color: var(--ru-text-2); font-size: var(--ru-fs-12); font-weight: 600; white-space: nowrap; }
+.apt-vs td, .apt-vs thead th { white-space: normal; }
+.apt-vs .apt-gpair { white-space: normal; }
+.apt-reach-bar { display: flex; flex-wrap: wrap; gap: var(--ru-s2) var(--ru-s4); }
+.apt-reach-bar .apt-tabs { margin: 0; }
+.apt-join { border-top: 0; padding-top: 0; }
+.apt-m-legbox { margin-top: var(--ru-s2); font-size: var(--ru-fs-14); }
+.apt-m-legbox > summary, .apt-est > summary { cursor: pointer; font-weight: 600; color: var(--ru-text-2); min-height: 32px; display: inline-flex; align-items: center; }
+.apt-m-legbox > summary::before, .apt-est > summary::before { content: "▸"; margin-right: 6px; }
+.apt-m-legbox[open] > summary::before, .apt-est[open] > summary::before { content: "▾"; }
+.apt-m-hint { margin: var(--ru-s2) 0 0; font-size: var(--ru-fs-12); color: var(--ru-text-2); }
+.apt-m-hint[hidden] { display: none; }
+.apt-m-close { float: right; width: 44px; height: 44px; margin: -10px -10px 0 8px; border: 0; background: none; color: var(--ru-text-2); font-size: 16px; cursor: pointer; }
+.apt-m-close:hover { color: var(--ru-text); }
+@media (max-width: 640px) {
+  .apt-fs-main { padding: var(--ru-s3); }
+  .apt-row-least > td, .apt-row-least > td:first-child { background: transparent; box-shadow: none; }
+  tr.apt-row-least { background: var(--ru-surface-2); box-shadow: inset 3px 0 0 var(--ru-accent); }
+  .apt-vs th, .apt-vs td { padding: 8px 10px; }
+  #apt-map { height: min(380px, 56vh); }
+  .apt-m-panel { padding: var(--ru-s4); }
+  .apt-m-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .apt-m-stat { padding: var(--ru-s2); }
+  .apt-m-stat strong { white-space: normal; font-size: 15px; }
+  .apt-m-stage:not(.apt-m-full) .apt-m-panel.apt-m-sheet { position: fixed; z-index: 60; left: 0; right: 0; bottom: 0; max-height: 62vh; overflow-y: auto; overscroll-behavior: contain;
+    border-radius: var(--ru-radius-lg) var(--ru-radius-lg) 0 0; box-shadow: 0 -8px 30px rgba(0,0,0,.22); padding-bottom: calc(var(--ru-s5) + env(safe-area-inset-bottom)); animation: apt-up .22s ease-out; }
+  .apt-m-sheet .apt-m-close { position: sticky; top: 0; z-index: 2; background: var(--ru-surface); border-radius: 50%; }
+  @keyframes apt-up { from { transform: translateY(40%); opacity: 0; } }
+}
+@media (max-width: 640px), (pointer: coarse) {
+  .apt-mini, .apt-tabs label, .apt-form label.apt-check, .apt-switch label, .apt-m-chip, .apt-m-period .apt-m-chip, .apt-m-sizes .apt-m-chip,
+  .apt-m-link, .apt-m-pick, .apt-m-search input, .apt-m-toggle, .apt-m-hit, .apt-m-legbox > summary, .apt-est > summary, .apt-fav-table select { min-height: 44px; }
+  .apt-m-chip, .apt-m-link { min-width: 44px; }
+  .apt-m-hit { align-items: center; }
+  .apt-m-search input, .apt-m-pick { font-size: 16px; }
+  .leaflet-touch .leaflet-bar a, .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
+  .apt-m-fsbar a.apt-m-fs { line-height: 42px; }
+}
+.apt-m-sizes .apt-m-chip { white-space: nowrap; }
+.apt-m-actions { margin-bottom: var(--ru-s4); }
+/* 후보 목록의 단추: 보이는 크기는 30px, 누르는 범위는 위아래로 넓혀 44px */
+@media (max-width: 640px) {
+  .ru-compact td.ru-act:not(.apt-fav-act) .apt-mini { min-height: 30px; padding: 0 12px; position: relative; }
+  .ru-compact td.ru-act:not(.apt-fav-act) .apt-mini::after { content: ""; position: absolute; inset: -7px 0; }
+}

@@ -794,12 +794,41 @@ def region_names(cfg: dict) -> dict[str, str]:
     return {r["code"]: r["name"] for r in cfg.get("map_regions", []) + cfg.get("regions", [])}
 
 
+def pct_ko(v: float) -> str:
+    r = round(v * 100, 1)
+    return ("▲ +" if r > 0 else "▼ \u2212" if r < 0 else "") + f"{abs(r):.1f}%"
+
+
+def home_card(market: dict) -> dict | None:
+    """홈 카드의 결론 한 문장, 핵심 숫자 2개, 직전 달 대비 변화 1개. 갱신하지 못한 지역은 합계에서 뺀다.
+    신고 기한이 30일이라 이번 달과 지난달은 아직 덜 모였다. 월 비교는 그 앞 두 달로 한다."""
+    stale = set(market["meta"].get("stale_regions", []))
+    rs = [r for r in market.get("regions", []) if r["code"] not in stale and r.get("n12") and r.get("prev12")]
+    end = market["meta"].get("end_ym")
+    if not rs or not end:
+        return None
+    n12, prev = sum(r["n12"] for r in rs), sum(r["prev12"] for r in rs)
+    d = n12 / prev - 1
+    move = "비슷하다" if abs(d) < 0.01 else f"{abs(d) * 100:.0f}% {'늘었다' if d > 0 else '줄었다'}"
+    yoy = [r["ppp_yoy"] for r in rs if r.get("ppp_yoy") is not None]
+    up = sum(v > 0 for v in yoy)
+    card = {"headline": f"수도권 아파트 거래는 최근 12개월 동안 그 전 12개월보다 {move}" if abs(d) >= 0.01
+            else "수도권 아파트 거래는 최근 12개월 동안 그 전 12개월과 비슷하다",
+            "facts": [{"label": "12개월 거래", "value": f"{n12:,}건 ({pct_ko(d)})"},
+                      {"label": "1년 새 평당가가 오른 곳", "value": f"{up}/{len(yoy)} 지역"}], "change": None}
+    a, b = months_back(end, 4)[:2]
+    by = {ym: sum(m["n"] for r in rs for m in r.get("monthly", []) if m["ym"] == ym) for ym in (a, b)}
+    if by[a] and by[b]:
+        card["change"] = f"{int(b[5:])}월 거래 {by[b]:,}건, {int(a[5:])}월보다 {pct_ko(by[b] / by[a] - 1)}"
+    return card
+
+
 def write_meta(market: dict) -> dict:
     """홈 카드용 작은 파일. 큰 market.json을 받지 않고도 갱신 시각을 보여 준다."""
     m = market["meta"]
     meta = {"generated_at": m.get("generated_at"), "sample": bool(m.get("sample")), "end_ym": m.get("end_ym"),
             "stale_regions": m.get("stale_regions", []), "regions": len(market.get("regions", [])),
-            "complexes": len(market.get("complexes", []))}
+            "complexes": len(market.get("complexes", [])), "card": home_card(market)}
     (OUT.parent / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     return meta
 

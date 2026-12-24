@@ -214,3 +214,142 @@ def test_apt_policy_expiry_notice(server, browser, today, title):
     if title:
         assert title in pg.text_content("#apt-policy-warn")
     ctx.close()
+
+
+# ── 3단계: 입력 → 결과 흐름, 홈 카드, 휴대폰 길이 ─────────────
+def _apt(browser, server, **kw):
+    ctx = browser.new_context(**kw)
+    pg = ctx.new_page()
+    pg.goto(server + "/apt/index.html")
+    pg.wait_for_function("window.AptData && document.getElementById('apt-data-when').textContent.includes('갱신')")
+    return ctx, pg
+
+
+PHONE = {"viewport": {"width": 390, "height": 844}, "has_touch": True, "is_mobile": True}
+
+
+def test_apt_empty_inputs_never_show_a_shortfall(server, browser):
+    ctx, pg = _apt(browser, server)
+    assert "부족" not in pg.inner_text("#apt-bench-out")
+    assert "내 조건 입력 후 계산" in pg.inner_text("#apt-bench-out")
+    pg.fill("[name=cash]", "0")
+    pg.wait_for_function("document.getElementById('apt-bench-out').innerText.includes('부족')")
+    ctx.close()
+
+
+def test_apt_keyboard_flow_restore_and_reset(server, browser):
+    ctx, pg = _apt(browser, server, **PHONE)
+    pg.focus("[name=myComplex]")
+    pg.keyboard.type("골드타운")
+    assert pg.get_attribute("[name=myComplex]", "aria-expanded") == "true"
+    pg.keyboard.press("ArrowDown")
+    pg.keyboard.press("Enter")
+    assert pg.input_value("[name=myComplex]").startswith("성복역롯데캐슬골드타운")
+    pg.fill("[name=cash]", "20000")
+    pg.wait_for_function("document.querySelector('#apt-limit-out .ru-answer')")
+    assert "이 집을 살 현금이면" in pg.inner_text(".ru-answer")
+    pg.wait_for_function("document.getElementById('apt-form').innerText.includes('2억원')")
+    assert pg.locator("#apt-reach-out tbody tr:visible").count() == 5
+    assert pg.locator("#apt-sc-cmp tbody tr").count() == 3
+    assert pg.evaluate("document.documentElement.scrollHeight / innerHeight") <= 12
+    assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    pg.reload()
+    pg.wait_for_selector("#apt-restored:not([hidden])")
+    assert pg.input_value("[name=cash]") == "20000"
+    pg.click("#apt-reset")
+    assert pg.input_value("[name=myComplex]") == "" and pg.input_value("[name=cash]") == ""
+    pg.reload()
+    pg.wait_for_function("window.AptData")
+    pg.wait_for_timeout(300)
+    assert not pg.is_visible("#apt-restored")
+    ctx.close()
+
+
+def test_apt_unknown_complex_says_why(server, browser):
+    ctx, pg = _apt(browser, server)
+    pg.fill("[name=myComplex]", "세상에없는단지")
+    assert "분석 지역" in pg.inner_text(".apt-cb-msg >> nth=0")
+    ctx.close()
+
+
+def test_apt_home_without_recent_deal_asks_for_a_price(server, browser):
+    ctx, pg = _apt(browser, server)
+    label = pg.evaluate("AptData.market.complexes.find(c => c.sizes.every(z => !z.med)).label")
+    pg.fill("[name=myComplex]", label)
+    pg.keyboard.press("Enter")
+    pg.fill("[name=cash]", "10000")
+    pg.wait_for_function("document.getElementById('apt-limit-out').innerText.includes('매도 예상가를 넣으면')")
+    assert "부족" not in pg.inner_text("#apt-bench-out")
+    ctx.close()
+
+
+def test_apt_scenario_order_changes_and_is_remembered(server, browser):
+    ctx, pg = _apt(browser, server)
+    pg.fill("[name=myComplex]", "골드타운")
+    pg.keyboard.press("Enter")
+    pg.fill("[name=cash]", "20000")
+    pg.wait_for_selector("#apt-order:not([hidden])")
+    pg.click("#apt-order label:has(input[value=rent_out])")
+    pg.wait_for_function("document.getElementById('apt-sc-out').innerText.includes('세 주고')")
+    pg.reload()
+    pg.wait_for_selector("#apt-order:not([hidden])")
+    assert pg.is_checked("#apt-order input[value=rent_out]")
+    ctx.close()
+
+
+def test_apt_map_choice_becomes_home(server, browser):
+    ctx, pg = _apt(browser, server, **PHONE)
+    pg.wait_for_function("window.AptMap && document.querySelector('#apt-map .leaflet-pane')", timeout=15000)
+    pg.evaluate("AptMap.showComplex(AptData.market.complexes.find(c => c.name.includes('고덕그라시움')).id)")
+    pg.wait_for_selector(".apt-m-sheet >> text=지금 집으로")
+    assert pg.evaluate("getComputedStyle(document.querySelector('.apt-m-sheet')).position") == "fixed"
+    pg.click(".apt-m-sheet >> text=비교할 집으로")
+    assert "고덕그라시움" in pg.input_value("[name=tComplex]")
+    assert pg.locator(".apt-m-sheet").count() == 0
+    ctx.close()
+
+
+def test_apt_old_anchors_and_short_nav(server, browser):
+    html = (ROOT / "apt/index.html").read_text(encoding="utf-8")
+    for a in ("nation", "fav", "me", "limit", "bench", "scenario", "reach", "map", "volume", "policy"):
+        assert f'id="{a}"' in html, a
+    assert html.split('class="ru-subnav"')[1].split("</nav>")[0].count("<li>") <= 6
+
+
+@pytest.mark.parametrize("page", ["/index.html", "/apt/index.html"])
+def test_touch_targets_are_44px(server, browser, page):
+    ctx = browser.new_context(**PHONE)
+    pg = ctx.new_page()
+    pg.goto(server + page)
+    pg.wait_for_timeout(800)
+    small = pg.evaluate("""() => [...document.querySelectorAll('button, .ru-btn, summary, select, input:not([type=radio]):not([type=checkbox]), nav a, .apt-tabs label')]
+      .filter(e => e.offsetParent && !e.closest('.leaflet-container')).map(e => [e.textContent.trim().slice(0, 20) || e.name, e.getBoundingClientRect()])
+      .filter(([t, r]) => r.height < 43.5 || r.width < 43.5).map(([t, r]) => t + ' ' + Math.round(r.width) + 'x' + Math.round(r.height))""")
+    assert small == []
+    ctx.close()
+
+
+def test_home_cards_show_facts_and_change(server, browser):
+    ctx = browser.new_context(**PHONE)
+    pg = ctx.new_page()
+    d = {**LATEST, "headline": "주식은 중립이다", "facts": [{"label": "가", "value": "1"}, {"label": "나", "value": "2"}], "change": "현금 단기 확대→중립"}
+    pg.route("**/latest.json", lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps(d, ensure_ascii=False)))
+    pg.goto(server + "/index.html")
+    pg.wait_for_selector("#latest-us[data-state=ok]")
+    pg.wait_for_function("document.querySelector('#apt-card .ru-facts li')")
+    for c in ("#latest-us", "#latest-kr", "#apt-card"):
+        assert pg.locator(c + " .ru-facts li").count() == 2
+        assert "직전 대비" in pg.inner_text(c + " .ru-hub-change")
+    assert pg.inner_text("#latest-us .ru-latest-title") == "주식은 중립이다"
+    assert pg.evaluate("document.querySelector('#apt-card .ru-latest-title').getBoundingClientRect().bottom") <= 844
+    ctx.close()
+
+
+def test_print_opens_details(server, browser):
+    pg = browser.new_page()
+    pg.goto(server + "/index.html")
+    pg.evaluate("window.dispatchEvent(new Event('beforeprint'))")
+    assert pg.evaluate("[...document.querySelectorAll('details')].every(d => d.open)")
+    pg.evaluate("window.dispatchEvent(new Event('afterprint'))")
+    assert pg.evaluate("[...document.querySelectorAll('details')].every(d => !d.open)")
+    pg.close()

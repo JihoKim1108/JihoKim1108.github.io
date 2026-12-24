@@ -116,6 +116,11 @@
     var nav = document.querySelector(".ru-subnav");
     if (!nav || !("IntersectionObserver" in window)) return;
     var links = nav.querySelectorAll("a[href^='#']");
+    var ol = nav.querySelector("ol");
+    if (ol) {
+      var more = function () { if (ol.scrollWidth - ol.clientWidth - ol.scrollLeft > 8) ol.setAttribute("data-more", ""); else ol.removeAttribute("data-more"); };
+      more(); ol.addEventListener("scroll", more, { passive: true }); window.addEventListener("resize", more);
+    }
     var byId = {};
     for (var i = 0; i < links.length; i++) byId[links[i].getAttribute("href").slice(1)] = links[i];
     var io = new IntersectionObserver(function (entries) {
@@ -142,10 +147,10 @@
   }
 
   // ── long tables: show the first n rows and a "show all" button ─
-  function moreRows(table, n, label) {
+  function moreRows(table, n, label, exact) {
     if (!table || !table.tBodies.length) return;
     var rows = table.tBodies[0].rows;
-    if (rows.length <= n + 2) return;
+    if (rows.length <= n + (exact ? 0 : 2)) return;
     for (var i = n; i < rows.length; i++) rows[i].setAttribute("data-more-hidden", "");
     var wrap = table.closest(".ru-table-wrap") || table;
     var box = document.createElement("div");
@@ -164,6 +169,44 @@
     });
     box.appendChild(btn);
     wrap.parentNode.insertBefore(box, wrap.nextSibling);
+  }
+
+  // 휴대폰에서만 위 n행을 보인다. <table data-phone-rows="5" data-more-label="…">
+  function phoneRows(table, n, label) {
+    if (table && window.matchMedia("(max-width: 640px)").matches) moreRows(table, n || 5, label, true);
+  }
+  function initPhoneRows() {
+    var t = document.querySelectorAll("table[data-phone-rows]");
+    for (var i = 0; i < t.length; i++) phoneRows(t[i], parseInt(t[i].getAttribute("data-phone-rows"), 10), t[i].getAttribute("data-more-label"));
+  }
+
+  // ── <details data-open-wide>: 넓은 화면에서는 펼쳐 둔다 ─
+  function openWide(scope) {
+    if (!window.matchMedia("(min-width: 900px)").matches) return;
+    var d = (scope || document).querySelectorAll("details[data-open-wide]");
+    for (var i = 0; i < d.length; i++) d[i].open = true;
+  }
+
+  // ── 접힌 내용으로 가는 링크: 감싼 details를 먼저 연다 ───
+  function openTarget() {
+    var id = decodeURIComponent((window.location.hash || "").slice(1));
+    var el = id && document.getElementById(id);
+    if (!el) return;
+    var opened = false;
+    for (var d = el.tagName === "DETAILS" ? el : el.parentElement; d; d = d.parentElement) if (d.tagName === "DETAILS" && !d.open) { d.open = true; opened = true; }
+    var row = el.closest && el.closest("tr[data-more-hidden]");
+    if (row) { row.removeAttribute("data-more-hidden"); opened = true; }
+    if (opened) el.scrollIntoView();
+  }
+
+  // ── 인쇄: 접힌 내용을 모두 펼치고, 끝나면 되돌린다 ──────
+  function initPrint() {
+    var shut = [];
+    window.addEventListener("beforeprint", function () {
+      shut = Array.prototype.filter.call(document.querySelectorAll("details"), function (d) { return !d.open; });
+      shut.forEach(function (d) { d.open = true; });
+    });
+    window.addEventListener("afterprint", function () { shut.forEach(function (d) { d.open = false; }); shut = []; });
   }
 
   // ── copy summary & share link ──────────────────────────
@@ -250,7 +293,12 @@
     initLatest();
     initSubnav();
     initHeader();
+    initPhoneRows();
+    openWide();
+    initPrint();
+    openTarget();
+    window.addEventListener("hashchange", openTarget);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
-  window.ResearchUI = { cycleTheme: cycleTheme, closePop: closePop, moreRows: moreRows };
+  window.ResearchUI = { cycleTheme: cycleTheme, closePop: closePop, moreRows: moreRows, phoneRows: phoneRows, openWide: openWide };
 })();

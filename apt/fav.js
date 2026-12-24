@@ -52,19 +52,21 @@
   }
 
   function addForm() {
-    var inp = h("input", { name: "favComplex", list: "apt-complex-list", placeholder: "단지명으로 찾기", "aria-label": "관심 단지로 담을 단지" });
+    var inp = h("input", { name: "favComplex", placeholder: "단지명 일부만 넣어도 된다", "aria-label": "관심 단지로 담을 단지" });
     var btn = h("button", { type: "submit", class: "ru-btn apt-mini", text: "담기" });
     var msg = h("p", { class: "ru-small ru-muted apt-fav-msg", role: "status" });
     var f = h("form", { class: "apt-form apt-fav-add", autocomplete: "off" }, [inp, btn]);
     f.addEventListener("submit", function (e) {
       e.preventDefault();
-      var c = S && S.byLabel[inp.value.trim()];
-      if (!c) { msg.textContent = "목록에 있는 단지 이름을 골라 주세요."; return; }
+      var c = S && S.find(inp.value.trim());
+      if (!c) { msg.textContent = "목록에 있는 단지 하나를 골라 달라."; return; }
       if (Fav.has(c.id)) { msg.textContent = c.name + "은(는) 이미 담겨 있다."; return; }
       Fav.add(c.id, near(c, 84).area, c.name);
       inp.value = ""; msg.textContent = c.name + "을(를) 담았다.";
     });
-    return h("div", null, [f, msg]);
+    var wrap = h("div", null, [f, msg]);
+    if (S.combo) S.combo(inp, function () { btn.focus(); });
+    return wrap;
   }
 
   function row(f) {
@@ -86,27 +88,22 @@
     sel.addEventListener("change", function () { Fav.setArea(f.id, Number(sel.value)); });
     var see = h("button", { type: "button", class: "ru-btn apt-mini", text: "지도" });
     see.addEventListener("click", function () { if (window.AptMap) window.AptMap.showComplex(c.id, z.area); });
-    var lim = h("button", { type: "button", class: "ru-btn apt-mini", text: "한계 시세" });
+    var lim = h("button", { type: "button", class: "ru-btn apt-mini", text: "비교할 집으로" });
     lim.addEventListener("click", function () {
-      var t = $("apt-target");
-      if (!t) return;
-      t.elements.tComplex.value = c.label;
-      t.elements.tComplex.dispatchEvent(new Event("change", { bubbles: true }));
-      var a = t.elements.tArea; if (a) { a.value = String(z.area); a.dispatchEvent(new Event("change", { bubbles: true })); }
-      var sec = $("limit"); if (sec && sec.scrollIntoView) sec.scrollIntoView({ behavior: "smooth", block: "start" });
+      S.setHome("t", c, z.area);
     });
     var del = h("button", { type: "button", class: "ru-btn apt-mini", text: "빼기", "aria-label": c.name + " 관심 단지에서 빼기" });
     del.addEventListener("click", function () { Fav.remove(f.id); });
     var jr = z.jeonse && z.med ? " (" + (z.jeonse / z.med * 100).toFixed(0) + "%)" : "";
     return h("tr", null, [
       h("td", { "data-label": "단지" }, [h("strong", { text: c.name }), h("span", { class: "ru-small ru-muted", text: " " + c.place + (c.built ? " · " + c.built + "년" : "") })]),
-      h("td", { "data-label": "급지" }, [h("span", { class: "apt-grade", "data-g": c.grade ? Math.floor(c.grade) : "", text: c.grade ? (c.g.own ? "단지 " : "동네 ") + Number(c.grade).toFixed(1) : "미정" }), h("span", { class: "ru-small ru-muted", text: c.g.own ? " 동네 " + (c.dongGrade ? Number(c.dongGrade).toFixed(1) : "미정") : c.grade ? " 단지 거래 부족" : "" })]),
+      h("td", { "data-label": "" }, [h("span", { class: "apt-grade", "data-g": c.grade ? Math.floor(c.grade) : "", text: c.grade ? (c.g.own ? "단지 " : "동네 ") + Number(c.grade).toFixed(1) : "미정" }), h("span", { class: "ru-small ru-muted", text: c.g.own ? " 동네 " + (c.dongGrade ? Number(c.dongGrade).toFixed(1) : "미정") : c.grade ? " 단지 거래 부족" : "" })]),
       h("td", { "data-label": "평형" }, [sel]),
       h("td", { "data-label": "6개월 중위", class: "num" }, [won(z.med), h("span", { class: "ru-muted ru-small", text: " · " + (z.n6 || 0) + "건" })]),
       h("td", { "data-label": "마지막 실거래", class: "num" }, [z.last ? won(z.last.price) : "–", z.last ? h("span", { class: "ru-muted ru-small", text: " · " + z.last.date }) : null]),
       h("td", { "data-label": "전세 중위", class: "num", text: won(z.jeonse) + jr }),
-      h("td", { "data-label": "세대수", class: "num", text: c.hh ? c.hh.toLocaleString("ko-KR") : "–" }),
-      h("td", { class: "apt-fav-act" }, [see, lim, del])]);
+      h("td", { "data-label": "세대수", class: "num ru-opt", text: c.hh ? c.hh.toLocaleString("ko-KR") : "–" }),
+      h("td", { class: "apt-fav-act ru-act" }, [see, lim, del])]);
   }
 
   function render() {
@@ -120,7 +117,7 @@
     }
     var heads = ["단지", "급지", "평형", "6개월 중위", "마지막 실거래", "전세 중위", "세대수", ""];
     var num = { "6개월 중위": 1, "마지막 실거래": 1, "전세 중위": 1, "세대수": 1 };
-    out.appendChild(h("div", { class: "ru-table-wrap" }, [h("table", { class: "ru-table apt-fav-table" }, [
+    out.appendChild(h("div", { class: "ru-table-wrap" }, [h("table", { class: "ru-table ru-compact apt-fav-table" }, [
       h("caption", { class: "ru-small ru-muted", text: "관심 단지 " + list.length + "곳 · 담은 순서" }),
       h("thead", null, [h("tr", null, heads.map(function (t) { return h("th", { scope: "col", class: num[t] ? "num" : null, text: t }); }))]),
       h("tbody", null, list.map(row))])]));

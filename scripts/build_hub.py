@@ -40,7 +40,7 @@ def build() -> str:
     return html.replace('"/assets/hub.js"', f'"/assets/hub.js?v={h}"')
 
 
-def bust(html: str, names=("apt.css", "calc.js", "app.js", "fav.js", "map.js", "charthover.js")) -> str:
+def bust(html: str, names=("apt.css", "calc.js", "search.js", "app.js", "fav.js", "map.js", "charthover.js")) -> str:
     """Pin /apt/ asset URLs to a content hash so a deploy reaches browsers that cached the old files."""
     for n in names:
         h = hashlib.sha256((ROOT / "apt" / n).read_bytes()).hexdigest()[:8]
