@@ -324,3 +324,154 @@ def test_home_card_numbers_come_from_the_regions():
     assert "20% 늘었다" in c["headline"]
     assert c["facts"][0]["value"].startswith("120건") and c["facts"][1]["value"] == "1/1 지역"
     assert c["change"] == "10월 거래 15건, 9월보다 ▲ +50.0%"
+
+
+# ── 재시도·포털 장애 ─────────────────────────────────────
+ONE_XML = ("<response><header><resultCode>000</resultCode></header><body><items>"
+           "<item><aptNm>가</aptNm></item></items><totalCount>1</totalCount></body></response>")
+
+
+class FakeResp:
+    def __init__(self, status=200, text=ONE_XML):
+        self.status_code, self.text = status, text
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            raise requests.exceptions.HTTPError(f"HTTP {self.status_code}", response=self)
+
+
+class FakeSess:
+    def __init__(self, answers):
+        self.answers, self.calls, self.closed = list(answers), 0, 0
+
+    def get(self, url, params=None, timeout=None):
+        self.calls += 1
+        a = self.answers.pop(0)
+        if isinstance(a, Exception):
+            raise a
+        return a
+
+    def close(self):
+        self.closed += 1
+
+
+@pytest.fixture(autouse=True)
+def _no_wait(monkeypatch):
+    ac._MONTH_CACHE.clear()
+    monkeypatch.setattr(ac.time, "sleep", lambda s: None)
+    yield
+    ac._MONTH_CACHE.clear()
+
+
+def test_fetch_month_retries_dropped_connections_and_caches():
+    s = FakeSess([requests.exceptions.ConnectionError("Remote end closed connection without response"),
+                  requests.exceptions.ConnectionError("Connection reset by peer"), FakeResp()])
+    assert len(ac.fetch_month(s, ac.TRADE_URL, "k", "11440", "2026-11")) == 1
+    assert s.calls == 3 and s.closed == 2                      # 끊긴 연결은 버리고 새로 맺는다
+    assert len(ac.fetch_month(s, ac.TRADE_URL, "k", "11440", "2026-11")) == 1
+    assert s.calls == 3                                        # 받은 달은 다시 부르지 않는다
+
+
+def test_fetch_month_gives_up_after_five_connect_timeouts():
+    s = FakeSess([requests.exceptions.ConnectTimeout("timed out")] * 6)
+    with pytest.raises(ac.FetchError) as ei:
+        ac.fetch_month(s, ac.TRADE_URL, "k", "11440", "2026-11")
+    assert ei.value.net and s.calls == ac.FETCH_TRIES
+
+
+def test_fetch_month_stops_at_once_on_daily_limit():
+    s = FakeSess([FakeResp(429), FakeResp()])
+    with pytest.raises(ac.QuotaError):
+        ac.fetch_month(s, ac.TRADE_URL, "k", "11440", "2026-11")
+    assert s.calls == 1
+    limit = ("<response><header><resultCode>22</resultCode>"
+             "<resultMsg>LIMITED NUMBER OF SERVICE REQUESTS EXCEEDS ERROR.</resultMsg></header></response>")
+    s = FakeSess([FakeResp(200, limit), FakeResp()])
+    with pytest.raises(ac.QuotaError):
+        ac.fetch_month(s, ac.TRADE_URL, "k", "11440", "2026-11")
+    assert s.calls == 1
+
+
+def test_fetch_month_does_not_hammer_on_api_errors():
+    bad = "<response><header><resultCode>30</resultCode><resultMsg>SERVICE KEY IS NOT REGISTERED</resultMsg></header></response>"
+    s = FakeSess([FakeResp(200, bad)] * 5)
+    with pytest.raises(ac.FetchError) as ei:
+        ac.fetch_month(s, ac.TRADE_URL, "k", "11440", "2026-11")
+    assert not ei.value.net and s.calls == 3
+
+
+def test_collect_regions_retries_failed_region_once_more(monkeypatch):
+    tries = {}
+
+    def fake_region(key, code, tm, rm):
+        tries[code] = tries.get(code, 0) + 1
+        if code == "41390" and tries[code] == 1:
+            raise ac.FetchError("41390 2024-11: Remote end closed connection without response", net=True)
+        return [{"sgg": code}], []
+
+    monkeypatch.setattr(ac, "fetch_region", fake_region)
+    got, failed = ac.collect_regions("k", ["11440", "41390", "11680"], ["11440"], ["2026-11"], ["2026-11"])
+    assert set(got) == {"11440", "41390", "11680"} and not failed
+    assert tries == {"11440": 1, "41390": 2, "11680": 1}
+
+
+def test_collect_regions_waits_out_a_portal_outage_then_skips_the_rest(monkeypatch):
+    calls = []
+
+    def down(key, code, tm, rm):
+        calls.append(code)
+        raise ac.FetchError(f"{code} 2024-11: Connection to apis.data.go.kr timed out", net=True)
+
+    probes = []
+    monkeypatch.setattr(ac, "fetch_region", down)
+    monkeypatch.setattr(ac, "portal_up", lambda *a: probes.append(1) or False)
+    codes = [f"1{i:04d}" for i in range(10)]
+    got, failed = ac.collect_regions("k", codes, [], ["2026-11"], [])
+    assert not got and set(failed) == set(codes)
+    assert calls == codes[:ac.OUTAGE_REGIONS]                  # 4곳에서 멈추고 남은 지역은 부르지 않는다
+    assert len(probes) == ac.OUTAGE_WAIT // ac.PROBE_EVERY      # 기다리는 동안 5분마다 한 번씩만 확인
+
+
+def test_collect_regions_resumes_when_the_portal_comes_back(monkeypatch):
+    up = {"v": False}
+
+    def flaky(key, code, tm, rm):
+        if not up["v"]:
+            raise ac.FetchError(f"{code}: timed out", net=True)
+        return [{"sgg": code}], []
+
+    def probe(*a):
+        up["v"] = True
+        return True
+
+    monkeypatch.setattr(ac, "fetch_region", flaky)
+    monkeypatch.setattr(ac, "portal_up", probe)
+    codes = [f"1{i:04d}" for i in range(6)]
+    got, failed = ac.collect_regions("k", codes, [], ["2026-11"], [])
+    assert set(got) == set(codes) and not failed                # 처음 4곳은 두 번째 시도에서 받는다
+
+
+def test_collect_regions_stops_calling_after_daily_limit(monkeypatch):
+    calls = []
+
+    def limited(key, code, tm, rm):
+        calls.append(code)
+        if code == "11200":
+            raise ac.QuotaError("11200 2024-11: HTTP 429 Too Many Requests (하루 호출 한도)")
+        return [], []
+
+    monkeypatch.setattr(ac, "fetch_region", limited)
+    got, failed = ac.collect_regions("k", ["11440", "11200", "11170", "11590"], [], ["2026-11"], [])
+    assert calls == ["11440", "11200"] and set(failed) == {"11200", "11170", "11590"}
+    ws = [f"{c} 수집 실패, 지난 데이터 유지: {e}" for c, e in failed.items()]
+    assert ac.compact_warnings(ws)[0].startswith("하루 호출 한도")
+
+
+def test_collect_due_only_reruns_when_the_last_collection_failed():
+    now = ac.dt.datetime(2026, 12, 25, 21, 30, tzinfo=ac.KST)
+    ok = {"generated_at": "2026-12-25T16:40+09:00", "sample": False, "stale_regions": ["41390"]}
+    assert ac.collect_due(ok, now)[0] is False                  # 오늘 받았으면 예비 실행은 건너뛴다
+    assert ac.collect_due({**ok, "generated_at": "2026-12-24T19:56+09:00"}, now)[0] is True
+    assert ac.collect_due({**ok, "stale_regions": [str(i) for i in range(12)]}, now)[0] is True
+    assert ac.collect_due({"generated_at": "x", "sample": False}, now)[0] is True
+    assert ac.collect_due(None, now)[0] is True
