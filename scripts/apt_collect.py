@@ -145,24 +145,73 @@ def short_reason(e: Exception) -> str:
     return type(e).__name__
 
 
+# 요청 재시도: 공공데이터포털은 가끔 연결을 끊거나(Remote end closed, Connection reset) 응답하지 않는다.
+TIMEOUT = (10, 60)        # 연결 10초, 응답 60초
+FETCH_TRIES = 5           # 연결 오류·5xx는 5번까지, 그 밖의 오류는 3번까지
+OUTAGE_REGIONS = 4        # 연결 오류로 이만큼 연달아 지역이 실패하면 포털이 멈춘 것으로 본다
+OUTAGE_WAIT = 60 * 60     # 포털이 돌아오기를 최대 이만큼(초) 기다린다
+PROBE_EVERY = 5 * 60      # 기다리는 동안 이 간격(초)으로 한 번씩 확인한다
+RETRY_PAUSE = 60          # 실패한 지역을 한 번 더 받기 전에 쉬는 시간(초)
+_MONTH_CACHE: dict[tuple[str, str, str], list[ET.Element]] = {}  # 받은 달은 다시 부르지 않는다(재시도 때 한도 절약)
+
+
+class FetchError(RuntimeError):
+    """한 달치 요청이 끝내 실패. net=True면 연결 문제(포털 쪽)."""
+
+    def __init__(self, msg: str, net: bool = False):
+        super().__init__(msg)
+        self.net = net
+
+
+class QuotaError(FetchError):
+    """하루 호출 한도 초과. 남은 지역도 실패할 테니 더 부르지 않는다."""
+
+
+def is_net_error(e: Exception) -> bool:
+    if isinstance(e, (requests.exceptions.ConnectionError, requests.exceptions.Timeout)):
+        return True
+    status = getattr(getattr(e, "response", None), "status_code", None)
+    return bool(status and status >= 500)
+
+
+def backoff(attempt: int) -> float:
+    return min(60.0, 3.0 * 2 ** attempt) + random.uniform(0, 1)
+
+
 def fetch_month(sess: requests.Session, url: str, key: str, sgg: str, ym: str) -> list[ET.Element]:
+    ck = (url, sgg, ym)
+    if ck in _MONTH_CACHE:
+        return _MONTH_CACHE[ck]
     out, page = [], 1
     while True:
         params = {"serviceKey": key, "LAWD_CD": sgg, "DEAL_YMD": ym.replace("-", ""), "pageNo": page, "numOfRows": 1000}
-        last_err = None
-        for attempt in range(3):
+        last_err: Exception | None = None
+        for attempt in range(FETCH_TRIES):
             try:
-                r = sess.get(url, params=params, timeout=30)
+                r = sess.get(url, params=params, timeout=TIMEOUT)
+                if r.status_code == 429:
+                    raise QuotaError(f"{sgg} {ym}: HTTP 429 Too Many Requests (하루 호출 한도)")
                 r.raise_for_status()
                 items, total = parse_items(r.text)
+                last_err = None
                 break
+            except QuotaError:
+                raise
             except Exception as e:  # noqa: BLE001 — 재시도 후 상위에서 지역 단위로 처리
+                if str(e).startswith("API 오류 22"):  # LIMITED NUMBER OF SERVICE REQUESTS EXCEEDS
+                    raise QuotaError(f"{sgg} {ym}: 429 하루 호출 한도 ({e})") from e
                 last_err = e
-                time.sleep(2 * (attempt + 1))
-        else:
-            raise RuntimeError(f"{sgg} {ym}: {last_err}")
+                net = is_net_error(e)
+                if net:
+                    sess.close()  # 끊긴 연결을 버리고 새로 맺는다
+                if attempt + 1 >= (FETCH_TRIES if net else 3):
+                    break
+                time.sleep(backoff(attempt))
+        if last_err is not None:
+            raise FetchError(f"{sgg} {ym}: {last_err}", net=is_net_error(last_err))
         out.extend(items)
         if len(out) >= total or not items:
+            _MONTH_CACHE[ck] = out
             return out
         page += 1
 
@@ -170,11 +219,105 @@ def fetch_month(sess: requests.Session, url: str, key: str, sgg: str, ym: str) -
 def fetch_region(key: str, sgg: str, trade_months: list[str], rent_months: list[str]) -> tuple[list[dict], list[dict]]:
     sess = requests.Session()
     trades, rents = [], []
-    for ym in trade_months:
-        trades += [t for t in (parse_trade(i, sgg) for i in fetch_month(sess, TRADE_URL, key, sgg, ym)) if t]
-    for ym in rent_months:
-        rents += [t for t in (parse_rent(i, sgg) for i in fetch_month(sess, RENT_URL, key, sgg, ym)) if t]
+    try:
+        for ym in trade_months:
+            trades += [t for t in (parse_trade(i, sgg) for i in fetch_month(sess, TRADE_URL, key, sgg, ym)) if t]
+        for ym in rent_months:
+            rents += [t for t in (parse_rent(i, sgg) for i in fetch_month(sess, RENT_URL, key, sgg, ym)) if t]
+    finally:
+        sess.close()
     return trades, rents
+
+
+def portal_up(key: str, sgg: str, ym: str) -> bool:
+    """포털에 닿기만 하면 True(오류 응답이어도). 한 줄짜리 요청 하나만 쓴다."""
+    try:
+        requests.get(TRADE_URL, params={"serviceKey": key, "LAWD_CD": sgg, "DEAL_YMD": ym.replace("-", ""),
+                                        "pageNo": 1, "numOfRows": 1}, timeout=TIMEOUT)
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def wait_for_portal(key: str, sgg: str, ym: str) -> bool:
+    waited = 0
+    while waited < OUTAGE_WAIT:
+        time.sleep(PROBE_EVERY)
+        waited += PROBE_EVERY
+        if portal_up(key, sgg, ym):
+            print(f"공공데이터포털 연결 회복 ({waited // 60}분 기다림)")
+            return True
+        print(f"공공데이터포털 아직 연결 안 됨 ({waited // 60}분째)")
+    return False
+
+
+def collect_regions(key: str, codes: list[str], detail_codes: list[str], trade_months: list[str],
+                    rent_months: list[str]) -> tuple[dict[str, tuple[list[dict], list[dict]]], dict[str, Exception]]:
+    """지역별로 받는다. 일시 오류로 빠진 지역은 끝에 한 번 더 받고(받은 달은 건너뜀),
+    포털이 통째로 멈추면 기다렸다가 이어 받고, 끝내 안 돌아오면 남은 지역을 건너뛴다."""
+    got: dict[str, tuple[list[dict], list[dict]]] = {}
+    failed: dict[str, Exception] = {}
+    stop = None  # 'quota' | 'outage'
+
+    def one(code: str) -> None:
+        nonlocal stop
+        try:
+            t, r = fetch_region(key, code, trade_months, rent_months if code in detail_codes else [])
+            got[code] = (t, r)
+            failed.pop(code, None)
+            print(f"{code}: 매매 {len(t)}건, 전월세 {len(r)}건")
+        except QuotaError as e:
+            failed[code] = e
+            stop = "quota"
+            print(f"{code}: 실패 {redact(e, key)} — 하루 호출 한도라 남은 지역은 부르지 않는다", file=sys.stderr)
+        except Exception as e:  # noqa: BLE001
+            failed[code] = e
+            print(f"{code}: 실패 {redact(e, key)}", file=sys.stderr)
+
+    streak = 0
+    for i, code in enumerate(codes):
+        if stop:
+            failed[code] = FetchError("하루 호출 한도 초과(429)로 건너뜀" if stop == "quota" else "공공데이터포털 연결 안 됨으로 건너뜀",
+                                      net=stop == "outage")
+            continue
+        one(code)
+        e = failed.get(code)
+        streak = streak + 1 if (e is not None and getattr(e, "net", False)) else 0
+        if streak >= OUTAGE_REGIONS and not stop:
+            print(f"공공데이터포털에 {streak}개 지역 연달아 연결 실패. 최대 {OUTAGE_WAIT // 60}분 기다린다.", file=sys.stderr)
+            if wait_for_portal(key, code, trade_months[-1]):
+                streak = 0
+            else:
+                stop = "outage"
+                print("공공데이터포털이 돌아오지 않아 남은 지역은 건너뛴다.", file=sys.stderr)
+    if failed and stop is None:
+        retry = list(failed)
+        print(f"실패한 {len(retry)}개 지역을 {RETRY_PAUSE}초 뒤 한 번 더 받는다: {', '.join(retry)}")
+        time.sleep(RETRY_PAUSE)
+        for code in retry:
+            if stop:
+                break
+            one(code)
+    return got, failed
+
+
+def collect_due(meta: dict | None, now: dt.datetime, hours: float = 18, stale_limit: int = 10) -> tuple[bool, str]:
+    """예약 실행에서 전체 수집이 필요한지. 마지막 수집이 오래됐거나 빠진 지역이 많을 때만 부른다(하루 한도 아끼기)."""
+    if not meta or meta.get("sample") or not meta.get("generated_at"):
+        return True, "실제 수집 기록 없음"
+    try:
+        last = dt.datetime.fromisoformat(meta["generated_at"])
+    except ValueError:
+        return True, "갱신 시각을 읽지 못함"
+    if last.tzinfo is None:
+        last = last.replace(tzinfo=KST)
+    age = (now - last).total_seconds() / 3600
+    stale = len(meta.get("stale_regions") or [])
+    if age >= hours:
+        return True, f"마지막 수집 {age:.1f}시간 전"
+    if stale >= stale_limit:
+        return True, f"지난 수집에서 {stale}개 지역이 빠짐"
+    return False, f"마지막 수집 {age:.1f}시간 전, 빠진 지역 {stale}곳 — 다시 받지 않는다"
 
 
 # ── 행정구역 분할 ────────────────────────────────────────
@@ -856,7 +999,18 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--end", help="마지막 계약월 YYYY-MM (기본: 이번 달)")
     ap.add_argument("--households-only", action="store_true",
                     help="실거래는 다시 받지 않고 지금 market.json에 세대수만 더 채운다(국토부 실거래 API를 부르지 않는다)")
+    ap.add_argument("--check-due", action="store_true",
+                    help="API를 부르지 않고 전체 수집이 필요한지만 본다(예약 실행용). GITHUB_OUTPUT에 run=true/false를 쓴다")
     a = ap.parse_args(argv)
+    if a.check_due:
+        mp = DATA / "meta.json"
+        meta = json.loads(mp.read_text(encoding="utf-8")) if mp.exists() else None
+        due, why = collect_due(meta, dt.datetime.now(KST))
+        print(("수집함: " if due else "건너뜀: ") + why)
+        if os.environ.get("GITHUB_OUTPUT"):
+            with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
+                f.write(f"run={'true' if due else 'false'}\n")
+        return 0
     if a.households_only:
         return households_only()
 
@@ -882,18 +1036,16 @@ def main(argv: list[str]) -> int:
         if not key:
             print("MOLIT_SERVICE_KEY가 없어 수집하지 않고 기존 데이터를 그대로 둔다.")
             return 0
+        got, failed = collect_regions(key, codes, detail_codes, trade_months, rent_months)
         trades, rents, ok_codes, stale = [], [], [], []
         for code in codes:
-            try:
-                t, r = fetch_region(key, code, trade_months, rent_months if code in detail_codes else [])
-                trades += t
-                rents += r
+            if code in got:
+                trades += got[code][0]
+                rents += got[code][1]
                 ok_codes.append(code)
-                print(f"{code}: 매매 {len(t)}건, 전월세 {len(r)}건")
-            except Exception as e:  # noqa: BLE001
+            else:
                 stale.append(code)
-                warnings.append(f"{code} 수집 실패, 지난 데이터 유지: {e}")
-                print(f"{code}: 실패 {redact(e, key)}", file=sys.stderr)
+                warnings.append(f"{code} 수집 실패, 지난 데이터 유지: {failed.get(code)}")
         if not ok_codes:
             print("모든 지역 수집 실패. 기존 파일을 바꾸지 않는다.", file=sys.stderr)
             return 1
