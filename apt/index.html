@@ -22,10 +22,10 @@
 <script src="/assets/research-ui/v2/ui.js"></script>
 <link rel="stylesheet" href="/apt/vendor/leaflet/leaflet.css">
 <link rel="stylesheet" href="/apt/apt.css?v=9a68d8e1">
-<script src="/apt/calc.js?v=a519e504" defer></script>
+<script src="/apt/calc.js?v=498eb7a7" defer></script>
 <script src="/apt/charthover.js?v=2699c38b" defer></script>
 <script src="/apt/search.js?v=ba96c16c" defer></script>
-<script src="/apt/app.js?v=8f8052b8" defer></script>
+<script src="/apt/app.js?v=bf29a244" defer></script>
 <script src="/apt/fav.js?v=a05f50f0" defer></script>
 <script src="/apt/vendor/leaflet/leaflet.js" defer></script>
 <script src="/apt/map.js?v=b4430f65" defer></script>
@@ -214,7 +214,7 @@
       <div class="ru-details-body ru-body">
         <ul>
           <li><b>시세:</b> 해제 거래와 직거래(중개 없이 당사자끼리 한 거래, 가족 간 거래가 섞인다)를 뺀 최근 6개월 실거래 중위값. 직거래는 단지 최근 거래 목록에만 표시한다. 표본이 3건 미만이면 '표본 적음'으로 표시한다. 한계 시세와 '내 돈으로 갈 수 있는 곳' 후보에는 6개월 거래 3건 이상, 단지 전체 24개월 거래 20건 이상(세대수 대신 쓰는 기준)인 곳만 넣고, 그 시군구 6개월 중위 평당가의 60%에 못 미치는 거래(소형 건물·지분 거래 등)는 뺀다.</li>
-          <li><b>단지 급지와 상급지:</b> 단지 급지는 그 단지 40~135㎡ 평형의 6개월 중위가를 84㎡로 환산해 거래 수로 가중한 중앙값을 아래 급지 식에 넣은 값이다. 6개월 거래가 3건이 안 되면 동 급지를 쓰고 '단지 거래 부족'으로 표시한다. 상급지 후보는 단지 급지가 0.2 이상 높고 동 급지도 더 높은 곳만이다. 한계 시세는 후보 가격의 하위 25% 값이고, 후보가 8곳이 안 되면 내지 않는다.</li>
+          <li><b>단지 급지와 상급지:</b> 단지 급지는 그 단지 40~135㎡ 평형의 6개월 중위가를 84㎡로 환산해 거래 수로 가중한 중앙값을 아래 급지 식에 넣은 값이다. 6개월 거래가 3건이 안 되면 동 급지를 쓰고 '단지 거래 부족'으로 표시한다. 상급지 후보는 단지 급지가 0.2 이상 높고 동 급지도 더 높은 곳만이다. 한계 시세는 그중 급지 차이가 0.5 이하인 가까운 상급지 가격의 하위 25% 값이고, 그런 곳이 8곳이 안 되면 내지 않는다. 더 높은 급지까지 섞으면 분석 지역을 넓힐 때마다 값이 오르기 때문이다. 그래도 가까운 급지의 단지가 새로 들어오면 값은 달라질 수 있다. 갈 수 있는 곳 목록에는 더 높은 급지도 그대로 나온다.</li>
           <li><b>단지 급지의 한계:</b> 가격으로 정하므로 입지 점수가 아니다. 작은 평형은 ㎡당 가격이 높아 작은 평형이 많은 단지의 급지가 좋게 나올 수 있다.</li>
           <li><b>필요 현금:</b> 매수가 + 취득세(1주택·일시적 2주택 세율, 지방교육세·농특세 포함) + 중개보수 상한(부가세 포함) + 이사비 − 주담대 한도.</li>
           <li><b>주담대 한도:</b> 규제지역 LTV 40%와 집값 구간별 상한(15억 이하 6억, 25억 이하 4억, 초과 2억), 연소득을 넣으면 DSR 40%(금리에 스트레스 금리 3%p 가산, 30년 원리금균등) 중 가장 낮은 값. 생애최초 등 특례는 넣지 않았다.</li>

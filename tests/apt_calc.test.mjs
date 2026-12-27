@@ -91,7 +91,8 @@ test("한계 시세(12/23): 성복역롯데캐슬골드타운 84㎡ 18.4억", ()
   const { g, r, names } = fxLimit("성복역롯데캐슬골드타운", 184000);
   assert.deepEqual([g.grade, g.dong, g.own], [3.1, 4.3, true]);
   assert.equal(r.list.length, 96);
-  assert.equal(r.limit, 171600);
+  assert.equal(r.near.length, 45);
+  assert.equal(r.limit, 160500);
   assert.equal(r.signal, true);
   assert.deepEqual(names.slice(0, 2), ["공덕2삼성래미안", "한강삼성"]);
   // 예전 규칙이 고르던 5억대 죽전 단지는 후보가 아니다
@@ -103,6 +104,7 @@ test("한계 시세(12/23): 고덕그라시움 84㎡ 24.975억", () => {
   const { g, r, names } = fxLimit("고덕그라시움", 249750);
   assert.deepEqual([g.grade, g.dong], [2.3, 2.8]);
   assert.equal(r.list.length, 23);
+  assert.equal(r.near.length, 21);
   assert.equal(r.limit, 223000);
   assert.equal(names[0], "강촌");
   assert.match(names[1], /옥수파크힐스/);
@@ -125,6 +127,21 @@ test("한계 시세: 급지 0.1 차이나 동 급지가 낮은 곳은 상급지�
   assert.equal(C.complexGrade(cx("가동", "B", 217000)).grade, 2.8);
   assert.equal(run(cx("가동", "B", 217000)), 1);
   assert.equal(run(cx("나동", "C", 250000)), 0);
+});
+
+test("한계 시세: 급지 차이 0.5까지만 쓰고, 먼 상급지가 늘어도 값이 그대로다", () => {
+  const p84 = (g) => { for (let p = 600000; p > 50000; p -= 500) if (C.priceGrade(p) === g) return p; };
+  const cx = (name, g, i) => ({ sgg: "11440", umd: "가동", name: name + i, sizes: [{ area: 84, med: p84(g) + i, n6: 5, n24: 30 }] });
+  const many = (name, g, n) => Array.from({ length: n }, (_, i) => cx(name, g, -i));
+  const grades = [{ sgg: "11440", umd: "가동", grade: 1 }], t = { sgg: "11440", umd: "다동", area: 84, price: 200000, grade: 3, dong: 3 };
+  const run = (l) => C.limitPrice(policy, l, grades, t, { minArea: 59 });
+  const near = many("가까움", 2.5, 8), a = run(near), b = run(near.concat(many("먼곳", 2.4, 40)));
+  assert.deepEqual([a.near.length, b.near.length, b.list.length], [8, 8, 48]);
+  assert.ok(a.limit > 0);
+  assert.equal(b.limit, a.limit);
+  // 먼 상급지만 많으면 값을 내지 않고 목록은 남긴다
+  const c = run(near.slice(1).concat(many("먼곳", 2.4, 40)));
+  assert.deepEqual([c.near.length, c.few, c.limit, c.signal, c.list.length], [7, true, null, false, 47]);
 });
 
 test("단지 급지: 거래 3건 미만이면 동 급지를 쓰고 표시한다", () => {

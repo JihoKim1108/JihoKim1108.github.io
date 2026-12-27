@@ -349,9 +349,10 @@
   /* 한계 시세 규칙의 상수. 화면 설명(src/apt.template.html)과 README도 이 값을 따른다. */
   var LIMIT = {
     gradeGap: 0.2,     // 후보의 단지 급지가 이만큼 이상 높아야(숫자가 작아야) 상급지다
+    nearGap: 0.5,      // 한계 시세는 급지 차이가 여기까지인 가까운 상급지 가격만으로 낸다. 먼 상급지를 섞으면 분석 지역을 넓힐 때마다 값이 오른다
     minCxTrades: 3,    // 단지 급지를 내는 데 필요한 6개월 거래 수. 모자라면 동 급지를 쓴다
-    percentile: 0.25,  // 한계 시세 = 후보 가격의 하위 25%
-    minCandidates: 8,  // 후보가 이보다 적으면 한계 시세를 내지 않고 목록만 보여준다
+    percentile: 0.25,  // 한계 시세 = 가까운 상급지 가격의 하위 25%
+    minCandidates: 8,  // 가까운 상급지가 이보다 적으면 한계 시세를 내지 않고 목록만 보여준다
     areaFrom: 40, areaTo: 135
   };
 
@@ -373,7 +374,9 @@
      target {sgg, area, price, grade(단지 급지), dong(동 급지)}. 상급지 후보는 두 조건을 모두 만족해야 한다.
        1) 단지 급지가 LIMIT.gradeGap 이상 높다  2) 동 급지도 비교할 집의 동보다 높다
      그 위에 최소 평형(u.minArea)과 candidateOk(거래 수·평당가)를 적용한다.
-     반환: list(필요 현금 순), reach(이 집 현금 안에서 살 수 있는 후보, 급지 높은 순), best, limit(하위 25%), lowest, few, signal.
+     한계 시세(limit·lowest·few·signal)는 이 가운데 급지 차이가 LIMIT.nearGap 이하인 near만으로 낸다.
+     갈 수 있는 곳(list·reach·best)은 더 먼 상급지도 그대로 담는다.
+     반환: list(필요 현금 순), near(가격 순), reach(이 집 현금 안에서 살 수 있는 후보, 급지 높은 순), best, limit(하위 25%), lowest, few, signal.
      정책이 없는 지역은 계산하지 않고 noPolicy에 담는다. */
   function limitPrice(policy, complexes, grades, target, u) {
     var o = { mode: "live", moving: u.moving, income: u.income, otherDebtPay: u.otherDebtPay, rate: u.rate };
@@ -392,10 +395,11 @@
     });
     cands.sort(function (a, b) { return a.cash - b.cash || a.grade - b.grade; });
     var reach = cands.filter(function (x) { return x.cash <= mine.cash; }).sort(function (a, b) { return a.grade - b.grade || b.cash - a.cash; });
-    var byPrice = cands.slice().sort(function (a, b) { return a.price - b.price; });
-    var few = cands.length < LIMIT.minCandidates;
-    var limit = few ? null : byPrice[Math.floor(byPrice.length * LIMIT.percentile)].price;
-    return { target: target, mine: mine, list: cands, reach: reach, best: reach[0] || null, lowest: byPrice[0] || null,
+    var near = cands.filter(function (x) { return Math.round((target.grade - x.grade) * 10) <= Math.round(LIMIT.nearGap * 10); })
+      .sort(function (a, b) { return a.price - b.price; });
+    var few = near.length < LIMIT.minCandidates;
+    var limit = few ? null : near[Math.floor(near.length * LIMIT.percentile)].price;
+    return { target: target, mine: mine, list: cands, near: near, reach: reach, best: reach[0] || null, lowest: near[0] || null,
       few: few, limit: limit, signal: limit !== null && target.price >= limit, noPolicy: Object.keys(missing) };
   }
 

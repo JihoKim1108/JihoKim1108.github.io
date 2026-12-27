@@ -377,12 +377,12 @@
 
     var msg;
     if (!r.list.length) msg = "분석 지역 안에 이 집보다 더 높은 급지가 부족하다. 비교할 후보가 없어 한계 시세를 내지 않는다.";
-    else if (r.few) msg = "분석 지역 안에 더 높은 급지가 부족하다(후보 " + r.list.length + "곳, " + C.LIMIT.minCandidates + "곳 이상이어야 계산). 한계 시세는 내지 않고 후보만 보여준다.";
-    else if (r.signal) msg = "한계 시세 " + won(r.limit) + ". 이 집 가격 " + won(price) + "이 그 이상이라, 평수를 줄이면 상급지로 갈 수 있는 금액에 닿았다.";
+    else if (r.few) msg = "분석 지역 안에 바로 위 급지가 부족하다(" + r.near.length + "곳, " + C.LIMIT.minCandidates + "곳 이상이어야 계산). 한계 시세는 내지 않고 갈 수 있는 곳만 보여준다.";
+    else if (r.signal) msg = "한계 시세 " + won(r.limit) + ". 이 집 가격 " + won(price) + "이 그 이상이라, 평수를 줄이면 바로 위 급지로 갈 수 있는 금액에 닿았다.";
     else msg = "한계 시세 " + won(r.limit) + ". 이 집 가격 " + won(price) + "은 그보다 " + won(r.limit - price) + " 낮다.";
     out.appendChild(h("p", { class: "apt-signal", "data-on": r.signal ? "1" : "0", text: msg }));
-    out.appendChild(h("details", { class: "apt-est" }, [h("summary", { text: "한계 시세란" }), h("p", { class: "ru-small ru-muted", text: "평수를 줄여서라도 더 높은 급지로 갈 수 있는 금액이다. 상급지 후보 " + r.list.length + "곳 가격을 싼 순으로 세운 하위 25% 값을 쓴다. 최저가 하나로 결론을 내지 않는다."
-      + (r.lowest && !r.few ? " 참고로 후보 중 가장 싼 곳은 " + sizeName(r.lowest) + " " + won(r.lowest.price) + "(" + gradeText(r.lowest.grade) + ")이다." : "") })]));
+    out.appendChild(h("details", { class: "apt-est" }, [h("summary", { text: "한계 시세란" }), h("p", { class: "ru-small ru-muted", text: "평수를 줄여서라도 바로 위 급지로 갈 수 있는 금액이다. 이 집보다 급지가 " + C.LIMIT.gradeGap + "~" + C.LIMIT.nearGap + " 높은 곳" + (r.few ? "" : " " + r.near.length + "곳") + "의 가격을 싼 순으로 세운 하위 25% 값을 쓴다. 더 높은 급지는 이 값에 넣지 않고 갈 수 있는 곳에만 보여준다."
+      + (r.lowest && !r.few ? " 참고로 그중 가장 싼 곳은 " + sizeName(r.lowest) + " " + won(r.lowest.price) + "(" + gradeText(r.lowest.grade) + ")이다." : "") })]));
     return { t: t, r: r };
   }
 
