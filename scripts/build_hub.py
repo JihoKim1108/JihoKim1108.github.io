@@ -1,4 +1,4 @@
-"""Compose index.html from src/index.template.html + research-ui partials (single source of truth)."""
+"""Compose index.html and portfolio/index.html from src/index.template.html + research-ui partials (single source of truth)."""
 import hashlib
 from pathlib import Path
 
@@ -32,8 +32,24 @@ def build() -> str:
     return html.replace('"/assets/hub.js"', f'"/assets/hub.js?v={h}"')
 
 
+PF_SOURCES = "<p>목표 비중과 과거 위기의 수익률은 한국 증시 페이지에서 계산한 값이다(한국은행 ECOS, 한국거래소, Shiller, datasets/gold-prices).</p>"
+PF_DISCLAIMER = "<p>투자 참고 자료이며 투자 권유가 아니다. 세금, 수수료, 상품별 차이는 계산에 넣지 않는다.</p>"
+PF_GENERATED = "<p>목표 비중은 한 달에 한 번 바뀐다.</p>"
+
+
+def build_portfolio() -> str:
+    html = compose("portfolio.template.html", "", PF_SOURCES, PF_DISCLAIMER, PF_GENERATED)
+    h = hashlib.sha256((ROOT / "assets" / "portfolio.js").read_bytes()).hexdigest()[:8]
+    return html.replace('"/assets/portfolio.js"', f'"/assets/portfolio.js?v={h}"')
+
+
 if __name__ == "__main__":
     out = build()
     assert "{{" not in out, "unfilled placeholder in index.html"
     (ROOT / "index.html").write_text(out, encoding="utf-8")
     print("index.html written", len(out), "bytes")
+    pf = build_portfolio()
+    assert "{{" not in pf, "unfilled placeholder in portfolio/index.html"
+    (ROOT / "portfolio").mkdir(exist_ok=True)
+    (ROOT / "portfolio" / "index.html").write_text(pf, encoding="utf-8")
+    print("portfolio/index.html written", len(pf), "bytes")

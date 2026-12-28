@@ -251,3 +251,41 @@ def test_print_opens_details(server, browser):
     pg.evaluate("window.dispatchEvent(new Event('afterprint'))")
     assert pg.evaluate("[...document.querySelectorAll('details')].every(d => !d.open)")
     pg.close()
+
+
+DECISION = {"date": "2026-12-24", "target": {"kr": 12, "us": 36, "bond": 25, "gold": 7.5, "cash": 19.5}, "chip_share": 47.2,
+            "episodes": [{"name": "금융위기", "from": "2007-10", "to": "2009-02", "kr": -41.6, "us": -15.7, "bond": 10, "gold": 94.9, "usd": 57}]}
+
+
+def test_portfolio_computes_saves_and_clears(server, browser):
+    ctx = browser.new_context(viewport={"width": 360, "height": 800})
+    ctx.route("**/kr-analyst-weekly/decision.json", lambda r: r.fulfill(json=DECISION))
+    pg = ctx.new_page()
+    errors, sent = [], []
+    pg.on("pageerror", lambda e: errors.append(str(e)))
+    pg.on("request", lambda r: sent.append(r.url))
+    pg.goto(server + "/portfolio/")
+    pg.wait_for_selector("#pf-body tr")
+    assert not pg.is_visible("#pf-result")
+    pg.fill("#pf-rows li:nth-child(1) .pf-amt input", "3000")
+    pg.fill("#pf-rows li:nth-child(2) .pf-amt input", "1000")
+    assert "한국 주식이 목표보다" in pg.inner_text("#pf-say") and pg.locator("#pf-stress tr").count() == 1
+    pg.fill("#pf-add", "100")
+    assert pg.locator("#pf-add-out li").count() >= 2 and "한국 주식" not in pg.inner_text("#pf-add-out")
+    assert pg.evaluate("document.documentElement.scrollWidth - innerWidth") <= 0
+    pg.reload()
+    pg.wait_for_selector("#pf-stress tr")
+    assert pg.input_value("#pf-rows li:nth-child(1) .pf-amt input") == "3,000"
+    assert not any("3000" in u for u in sent) and errors == []      # 금액은 밖으로 나가지 않는다
+    pg.click("#pf-clear")
+    assert pg.evaluate("localStorage.getItem('note.portfolio.v1')") is None and not pg.is_visible("#pf-result")
+    ctx.close()
+
+
+def test_portfolio_reports_missing_target(server, browser):
+    ctx = browser.new_context()
+    ctx.route("**/kr-analyst-weekly/decision.json", lambda r: r.fulfill(status=404, body=""))
+    pg = ctx.new_page()
+    pg.goto(server + "/portfolio/")
+    pg.wait_for_function("document.getElementById('pf-date').textContent.includes('불러오지 못했습니다')")
+    ctx.close()

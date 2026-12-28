@@ -15,8 +15,9 @@
 ## 고치는 법
 
 - 페이지: `src/index.template.html` + `assets/research-ui/v2/partials/` → `python3 scripts/build_hub.py` → `index.html`. main에 push하면 바로 배포된다.
+- 내 포트폴리오(`/portfolio/`): `src/portfolio.template.html` + `assets/portfolio.js` → 같은 빌드 명령 → `portfolio/index.html`. 목표 비중은 `/kr-analyst-weekly/decision.json`을 읽고, 입력값은 브라우저에만 저장한다.
 - 카드 동작: `assets/hub.js`. 불러오기에 실패하면 고정 문구와 직접 링크를 보여준다.
-- 테스트(Playwright와 node 필요): `python -m pytest tests/`
+- 테스트(Playwright와 node 필요): `python -m pytest tests/`, `node --test tests/portfolio_calc.test.mjs`
 
 ## 공통 디자인 (research-ui v2)
 
