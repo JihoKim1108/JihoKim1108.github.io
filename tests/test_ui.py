@@ -1,4 +1,4 @@
-"""research-ui v1 behaviour (Playwright): theme toggle, footnote popover, TOC, copy, hub latest cards.
+"""research-ui v2 behaviour (Playwright): theme toggle, footnote popover, TOC, copy, hub latest cards.
 
 Run: <python with playwright> -m pytest tests/  (uses us-market-council/.venv in this workspace)."""
 import functools
@@ -33,19 +33,23 @@ def browser():
         b.close()
 
 
-def test_theme_default_dark_and_cycle(server, browser):
-    pg = browser.new_page()
+def test_theme_follows_system_and_cycles(server, browser):
+    ctx = browser.new_context(color_scheme="dark")
+    pg = ctx.new_page()
     pg.goto(server + "/tests/ui_fixture.html")
-    assert pg.evaluate("document.documentElement.dataset.theme") == "dark"
-    bg_dark = pg.evaluate("getComputedStyle(document.body).backgroundColor")
+    theme = lambda: pg.evaluate("document.documentElement.dataset.theme")  # noqa: E731
+    bg = lambda: pg.evaluate("getComputedStyle(document.body).backgroundColor")  # noqa: E731
+    assert theme() == "system"
+    dark = bg()
     pg.click("[data-theme-toggle]")
-    assert pg.evaluate("document.documentElement.dataset.theme") == "light"
-    assert pg.evaluate("getComputedStyle(document.body).backgroundColor") != bg_dark
+    assert theme() == "light" and bg() != dark
     pg.reload()
-    assert pg.evaluate("document.documentElement.dataset.theme") == "light"   # persisted
+    assert theme() == "light"   # persisted
     pg.click("[data-theme-toggle]")
-    assert pg.evaluate("document.documentElement.dataset.theme") == "system"
-    pg.close()
+    assert theme() == "dark" and bg() == dark
+    pg.click("[data-theme-toggle]")
+    assert theme() == "system"
+    ctx.close()
 
 
 def test_theme_survives_blocked_storage(server, browser):
@@ -95,8 +99,7 @@ def test_toc_collapses_on_mobile_and_highlights(server, browser):
     pg.goto(server + "/tests/ui_fixture.html")
     assert pg.get_attribute(".ru-toc", "open") is not None
     pg.evaluate("document.getElementById('b').scrollIntoView()")
-    pg.wait_for_timeout(300)
-    assert pg.get_attribute(".ru-toc a[href='#b']", "aria-current") == "true"
+    pg.wait_for_selector(".ru-toc a[href='#b'][aria-current=true]")
     ctx.close()
 
 
@@ -165,14 +168,39 @@ def test_hub_is_built_from_partials():
 
 
 def test_published_pages_have_no_internal_text():
-    for page in ("index.html", "apt/index.html"):
+    for page in ("index.html",):
         html = (ROOT / page).read_text(encoding="utf-8")
         for bad in ("계산 필요", "ConnectionResetError", "Traceback", "E Fact", "{{", "개편안대로면", "재지정 결과에 따라"):
             assert bad not in html, (page, bad)
 
 
+# The apartment card reads /apt/data/meta.json, which JihoKim1108/apt publishes. Same shape as that file.
+APT_META = {"generated_at": "2026-12-27T20:15+09:00", "sample": False,
+            "card": {"headline": "수도권 아파트 거래는 최근 12개월 동안 그 전 12개월보다 11% 늘었다",
+                     "facts": [{"label": "12개월 거래", "value": "258,159건 (▲ +11.3%)"}, {"label": "1년 새 평당가가 오른 곳", "value": "67/82 지역"}],
+                     "change": "10월 거래 20,358건, 9월보다 ▲ +25.3%"}}
+
+
+def _apt_meta(pg):
+    pg.route("**/apt/data/meta.json", lambda r: r.fulfill(status=200, content_type="application/json",
+                                                          body=json.dumps(APT_META, ensure_ascii=False)))
+
+
+def test_home_card_dates():
+    """갱신 지연 표시: 예정일보다 2일 넘게 늦을 때만."""
+    import subprocess
+    js = """const H = require("./assets/hub.js"), a = require("node:assert/strict");
+    a.equal(H.lastDue("weekly", "2026-12-24"), "2026-12-19"); a.equal(H.lastDue("weekly", "2026-12-26"), "2026-12-26");
+    a.equal(H.overdue("weekly", "2026-12-12", "2026-12-21"), false); a.equal(H.overdue("weekly", "2026-12-12", "2026-12-22"), true);
+    a.equal(H.overdue("weekly", "2026-12-18", "2026-12-24"), false);
+    a.equal(H.overdue("daily", "2026-12-22T10:30+09:00", "2026-12-24"), false); a.equal(H.overdue("daily", "2026-12-21T10:30+09:00", "2026-12-24"), true);"""
+    out = subprocess.run(["node", "-e", js], cwd=ROOT, capture_output=True, text=True)
+    assert out.returncode == 0, out.stderr
+
+
 def test_home_loads_small_meta_not_market(server, browser):
     pg = browser.new_page()
+    _apt_meta(pg)
     urls = []
     pg.on("request", lambda r: urls.append(r.url))
     pg.goto(server + "/index.html")
@@ -182,141 +210,10 @@ def test_home_loads_small_meta_not_market(server, browser):
     pg.close()
 
 
-def _market(stale):
-    m = json.loads((ROOT / "apt/data/market.json").read_text(encoding="utf-8"))
-    m["meta"]["stale_regions"] = stale
-    m["meta"]["warnings"] = [f"{c} 수집 실패, 지난 데이터 유지: ConnectionResetError(104, 'x')" for c in stale]
-    return json.dumps(m, ensure_ascii=False)
-
-
-@pytest.mark.parametrize("stale,loud,text", [("41430", False, "의왕시는"), ("11440", True, "마포구는")])
-def test_apt_failed_region_is_named_and_raw_error_hidden(server, browser, stale, loud, text):
-    pg = browser.new_page()
-    body = _market([stale])
-    pg.route("**/market.json", lambda r: r.fulfill(status=200, content_type="application/json", body=body))
-    pg.goto(server + "/apt/index.html")
-    pg.wait_for_function("document.getElementById('apt-data-when').textContent.includes('갱신')")
-    assert pg.is_visible("#apt-warn") is loud
-    where = "#apt-warn-text" if loud else "#apt-data-note"
-    assert text in pg.text_content(where) and "이전 값을 표시합니다" in pg.text_content(where)
-    assert "ConnectionResetError" not in pg.inner_text("body")
-    pg.close()
-
-
-@pytest.mark.parametrize("today,title", [("2027-05-01", None), ("2027-06-10", "곧 만료, 정책 확인 필요"), ("2027-07-02", "정책 정보가 오래됨")])
-def test_apt_policy_expiry_notice(server, browser, today, title):
-    ctx = browser.new_context()
-    pg = ctx.new_page()
-    pg.clock.set_fixed_time(today + "T03:00:00Z")
-    pg.goto(server + "/apt/index.html")
-    pg.wait_for_function("document.getElementById('apt-data-when').textContent.includes('갱신')")
-    assert pg.is_visible("#apt-policy-warn") is bool(title)
-    if title:
-        assert title in pg.text_content("#apt-policy-warn")
-    ctx.close()
-
-
-# ── 3단계: 입력 → 결과 흐름, 홈 카드, 휴대폰 길이 ─────────────
-def _apt(browser, server, **kw):
-    ctx = browser.new_context(**kw)
-    pg = ctx.new_page()
-    pg.goto(server + "/apt/index.html")
-    pg.wait_for_function("window.AptData && document.getElementById('apt-data-when').textContent.includes('갱신')")
-    return ctx, pg
-
-
 PHONE = {"viewport": {"width": 390, "height": 844}, "has_touch": True, "is_mobile": True}
 
 
-def test_apt_empty_inputs_never_show_a_shortfall(server, browser):
-    ctx, pg = _apt(browser, server)
-    assert "부족" not in pg.inner_text("#apt-bench-out")
-    assert "내 조건 입력 후 계산" in pg.inner_text("#apt-bench-out")
-    pg.fill("[name=cash]", "0")
-    pg.wait_for_function("document.getElementById('apt-bench-out').innerText.includes('부족')")
-    ctx.close()
-
-
-def test_apt_keyboard_flow_restore_and_reset(server, browser):
-    ctx, pg = _apt(browser, server, **PHONE)
-    pg.focus("[name=myComplex]")
-    pg.keyboard.type("골드타운")
-    assert pg.get_attribute("[name=myComplex]", "aria-expanded") == "true"
-    pg.keyboard.press("ArrowDown")
-    pg.keyboard.press("Enter")
-    assert pg.input_value("[name=myComplex]").startswith("성복역롯데캐슬골드타운")
-    pg.fill("[name=cash]", "20000")
-    pg.wait_for_function("document.querySelector('#apt-limit-out .ru-answer')")
-    assert "이 집을 살 현금이면" in pg.inner_text(".ru-answer")
-    pg.wait_for_function("document.getElementById('apt-form').innerText.includes('2억원')")
-    assert pg.locator("#apt-reach-out tbody tr:visible").count() == 5
-    assert pg.locator("#apt-sc-cmp tbody tr").count() == 3
-    assert pg.evaluate("document.documentElement.scrollHeight / innerHeight") <= 12
-    assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    pg.reload()
-    pg.wait_for_selector("#apt-restored:not([hidden])")
-    assert pg.input_value("[name=cash]") == "20000"
-    pg.click("#apt-reset")
-    assert pg.input_value("[name=myComplex]") == "" and pg.input_value("[name=cash]") == ""
-    pg.reload()
-    pg.wait_for_function("window.AptData")
-    pg.wait_for_timeout(300)
-    assert not pg.is_visible("#apt-restored")
-    ctx.close()
-
-
-def test_apt_unknown_complex_says_why(server, browser):
-    ctx, pg = _apt(browser, server)
-    pg.fill("[name=myComplex]", "세상에없는단지")
-    assert "분석 지역" in pg.inner_text(".apt-cb-msg >> nth=0")
-    ctx.close()
-
-
-def test_apt_home_without_recent_deal_asks_for_a_price(server, browser):
-    ctx, pg = _apt(browser, server)
-    label = pg.evaluate("AptData.market.complexes.find(c => c.sizes.every(z => !z.med)).label")
-    pg.fill("[name=myComplex]", label)
-    pg.keyboard.press("Enter")
-    pg.fill("[name=cash]", "10000")
-    pg.wait_for_function("document.getElementById('apt-limit-out').innerText.includes('매도 예상가를 넣으면')")
-    assert "부족" not in pg.inner_text("#apt-bench-out")
-    ctx.close()
-
-
-def test_apt_scenario_order_changes_and_is_remembered(server, browser):
-    ctx, pg = _apt(browser, server)
-    pg.fill("[name=myComplex]", "골드타운")
-    pg.keyboard.press("Enter")
-    pg.fill("[name=cash]", "20000")
-    pg.wait_for_selector("#apt-order:not([hidden])")
-    pg.click("#apt-order label:has(input[value=rent_out])")
-    pg.wait_for_function("document.getElementById('apt-sc-out').innerText.includes('세 주고')")
-    pg.reload()
-    pg.wait_for_selector("#apt-order:not([hidden])")
-    assert pg.is_checked("#apt-order input[value=rent_out]")
-    ctx.close()
-
-
-def test_apt_map_choice_becomes_home(server, browser):
-    ctx, pg = _apt(browser, server, **PHONE)
-    pg.wait_for_function("window.AptMap && document.querySelector('#apt-map .leaflet-pane')", timeout=15000)
-    pg.evaluate("AptMap.showComplex(AptData.market.complexes.find(c => c.name.includes('고덕그라시움')).id)")
-    pg.wait_for_selector(".apt-m-sheet >> text=지금 집으로")
-    assert pg.evaluate("getComputedStyle(document.querySelector('.apt-m-sheet')).position") == "fixed"
-    pg.click(".apt-m-sheet >> text=비교할 집으로")
-    assert "고덕그라시움" in pg.input_value("[name=tComplex]")
-    assert pg.locator(".apt-m-sheet").count() == 0
-    ctx.close()
-
-
-def test_apt_old_anchors_and_short_nav(server, browser):
-    html = (ROOT / "apt/index.html").read_text(encoding="utf-8")
-    for a in ("nation", "fav", "me", "limit", "bench", "scenario", "reach", "map", "volume", "policy"):
-        assert f'id="{a}"' in html, a
-    assert html.split('class="ru-subnav"')[1].split("</nav>")[0].count("<li>") <= 6
-
-
-@pytest.mark.parametrize("page", ["/index.html", "/apt/index.html"])
+@pytest.mark.parametrize("page", ["/index.html"])
 def test_touch_targets_are_44px(server, browser, page):
     ctx = browser.new_context(**PHONE)
     pg = ctx.new_page()
@@ -334,6 +231,7 @@ def test_home_cards_show_facts_and_change(server, browser):
     pg = ctx.new_page()
     d = {**LATEST, "headline": "주식은 중립이다", "facts": [{"label": "가", "value": "1"}, {"label": "나", "value": "2"}], "change": "현금 단기 확대→중립"}
     pg.route("**/latest.json", lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps(d, ensure_ascii=False)))
+    _apt_meta(pg)
     pg.goto(server + "/index.html")
     pg.wait_for_selector("#latest-us[data-state=ok]")
     pg.wait_for_function("document.querySelector('#apt-card .ru-facts li')")

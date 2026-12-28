@@ -1,6 +1,6 @@
 """Write assets/research-ui/<version>/manifest.json (sha256 of every file) — run after editing the design system.
 
-Usage: python3 scripts/build_manifest.py [v1|v2]   (default v2; v1 is the copy the US/KR repos still vendor)"""
+Usage: python3 scripts/build_manifest.py [v2]"""
 import sys
 import hashlib
 import json
