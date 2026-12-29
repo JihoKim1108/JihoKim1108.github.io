@@ -153,7 +153,7 @@ def test_hub_links_work_without_js(server, browser):
     pg = ctx.new_page()
     pg.goto(server + "/index.html")
     hrefs = pg.eval_on_selector_all(".ru-latest-link", "els => els.map(e => e.href)")
-    assert hrefs == ["https://jihokim1108.github.io/us-market-council/", "https://jihokim1108.github.io/kr-analyst-weekly/"]
+    assert hrefs == ["https://jihokim1108.github.io/portfolio/", "https://jihokim1108.github.io/kr-analyst-weekly/", "https://jihokim1108.github.io/us-market-council/"]
     assert "불러오는 중" not in pg.content()
     ctx.close()
 
@@ -239,7 +239,7 @@ def test_home_cards_show_facts_and_change(server, browser):
         assert pg.locator(c + " .ru-facts li").count() == 2
         assert "직전 대비" in pg.inner_text(c + " .ru-hub-change")
     assert pg.inner_text("#latest-us .ru-latest-title") == "주식은 중립이다"
-    assert pg.evaluate("document.querySelector('#apt-card .ru-latest-title').getBoundingClientRect().bottom") <= 844
+    assert pg.evaluate("document.querySelector('#latest-us .ru-latest-title').getBoundingClientRect().bottom") <= 844       # 카드 네 개 중 세 개의 결론이 첫 화면에
     ctx.close()
 
 
@@ -287,5 +287,52 @@ def test_portfolio_reports_missing_target(server, browser):
     ctx.route("**/kr-analyst-weekly/decision.json", lambda r: r.fulfill(status=404, body=""))
     pg = ctx.new_page()
     pg.goto(server + "/portfolio/")
-    pg.wait_for_function("document.getElementById('pf-date').textContent.includes('불러오지 못했습니다')")
+    pg.wait_for_function("document.getElementById('pf-answer').textContent.includes('불러오지 못했습니다')")
+    ctx.close()
+
+
+def test_portfolio_explains_the_decision(server, browser):
+    ctx = browser.new_context()
+    d = {**DECISION, "title": "한국 주식은 원래 몫의 절반만 담습니다", "answer": "이번 달 기준입니다.", "prev_target": DECISION["target"], "gap": {"kr": -20.7, "us": 1.2}, "prev_label": "지난달",
+         "steps": [{"title": "가", "text": "나"}], "flips": [{"title": "다", "text": "라"}], "loss": "손실 중입니다.", "chip_text": ["마"], "chip_facts": [], "objections": []}
+    ctx.route("**/kr-analyst-weekly/decision.json", lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps(d, ensure_ascii=False)))
+    pg = ctx.new_page()
+    pg.goto(server + "/portfolio/")
+    pg.wait_for_function("document.querySelectorAll('#pf-mix tr').length === 5")
+    assert pg.inner_text("#pf-title") == d["title"] and "−20.7%" in pg.inner_text("#pf-mix") and pg.is_visible("#pf-loss")
+    assert not pg.is_visible("#sec-contra") and pg.locator(".ru-jump li:visible").count() == 0
+    ctx.close()
+
+
+XP = {"grids": {"m": {"month": "2020-01"}, "w": {"week": "2023-01-06"}}, "groups": ["가", "나"], "recess": [["2020-03-01", "2020-06-01"]],
+      "sets": [{"id": "main", "name": "첫 묶음", "why": "이유", "panels": [{"title": "값", "ids": ["a"]}, {"title": "비율(%)", "ids": ["b", "none"]}]}, {"id": "two", "name": "둘째", "why": "", "panels": [{"title": "값", "ids": ["c"]}]}],
+      "series": [{"id": "a", "n": "지수", "g": 0, "u": "", "d": 0, "src": "x", "f": "월", "x": "m", "k": "pct", "v": [100 + i for i in range(72)]},
+                 {"id": "b", "n": "금리", "g": 1, "u": "%", "d": 2, "src": "x", "f": "월", "x": "m", "k": "abs", "v": [None, None] + [i / 10 - 2 for i in range(70)]},
+                 {"id": "c", "n": "주간", "g": 1, "u": "%", "d": 1, "src": "x", "f": "주", "x": "w", "k": "abs", "v": [i % 5 for i in range(150)]}]}
+
+
+def test_explorer_sets_ranges_and_custom_pick(server, browser):
+    """경제지표 비교 차트: 묶음, 기간, 직접 고르기, 날짜별 값."""
+    ctx = browser.new_context(viewport={"width": 1280, "height": 1000})
+    pg, errors = ctx.new_page(), []
+    pg.on("pageerror", lambda e: errors.append(str(e)))
+    html = ('<!doctype html><html lang="ko"><body><main class="ru-wrap"><section id="xp"><div class="xp-sets"></div><div class="xp-range"></div><h2 class="xp-name"></h2><p class="xp-why"></p>'
+            '<figure class="xp-fig"><svg></svg></figure><p class="xp-cap">침체</p><table class="xp-stat"><tbody></tbody></table></section><table id="xp-all"></table></main>'
+            f'<script id="xp-data" type="application/json">{json.dumps(XP, ensure_ascii=False)}</script><script src="/assets/research-ui/v2/explorer.js"></script></body></html>')
+    pg.route("**/xp-test.html*", lambda r: r.fulfill(status=200, content_type="text/html; charset=utf-8", body=html))
+    pg.goto(server + "/xp-test.html")
+    assert pg.inner_text(".xp-name") == "첫 묶음" and pg.locator(".xp-line").count() == 2 and pg.locator(".xp-stat tbody tr").count() == 2     # 없는 지표는 건너뛴다
+    row = pg.inner_text(".xp-stat tbody tr:first-child")
+    assert "171" in row and "+7.5%" in row                                       # 12개월 전 159 → 171
+    assert not pg.is_visible(".xp-cap")
+    pg.click("[data-y='0']")
+    assert pg.locator(".xp-rec").count() == 2 and pg.is_visible(".xp-cap")
+    pg.hover(".xp-fig svg")
+    assert pg.locator(".xp-cur").count() == 1
+    pg.click("#xp-all [data-id='c']")
+    assert pg.inner_text(".xp-name") == "주간" and pg.url.endswith("?s=c")
+    pg.click("#xp-all [data-id='b']")
+    assert pg.locator(".xp-pt").count() == 1 and pg.locator(".xp-line").count() == 2     # 단위가 같으면 한 칸에
+    pg.goto(server + "/xp-test.html?set=two")
+    assert pg.inner_text(".xp-name") == "둘째" and errors == []
     ctx.close()

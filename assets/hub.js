@@ -62,13 +62,13 @@
     var q = function (c) { return card.querySelector(c); };
     card.setAttribute("data-state", "loading");
     getJSON(card.getAttribute("data-hub-src")).then(function (d) {
-      if (!d || !d.title || !d.url) throw new Error("형식 오류");
+      if (!d || !d.title || !(d.url || d.target)) throw new Error("형식 오류");
       q(".ru-latest-title").textContent = d.headline || d.title;
       q(".ru-latest-meta").textContent = [d.label, d.date].filter(Boolean).join(" · ");
       var has = facts(card, d), hold = d.hold ? "이번 주 발행 지연 · " + d.hold.reason + " 아래는 직전 회차다. " : "";
-      q(".ru-latest-summary").textContent = hold + (has ? "" : d.summary || "");
+      q(".ru-latest-summary").textContent = hold + (has ? "" : d.summary || d.answer || "");
       q(".ru-latest-summary").hidden = has && !hold;
-      q(".ru-latest-link").setAttribute("href", d.url);
+      if (d.url) q(".ru-latest-link").setAttribute("href", d.url);
       showWhen(card, "weekly", d.published || d.date, d.hold);
       card.setAttribute("data-state", "ok");
     }).catch(function (e) {

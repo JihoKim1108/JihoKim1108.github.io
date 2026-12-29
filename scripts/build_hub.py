@@ -22,7 +22,7 @@ def partial(name: str, **kw: str) -> str:
 def compose(template: str, cur: str, sources: str, disclaimer: str, generated: str) -> str:
     t = (ROOT / "src" / template).read_text(encoding="utf-8")
     return (t.replace("{{HEAD}}", partial("head.html", ASSET="/assets/research-ui/v2/"))
-             .replace("{{SITE_HEADER}}", partial("site-header.html", **{k: (' aria-current="page"' if k == cur else "") for k in ("CUR_HOME", "CUR_US", "CUR_KR", "CUR_APT")}))
+             .replace("{{SITE_HEADER}}", partial("site-header.html", **{k: (' aria-current="page"' if k == cur else "") for k in ("CUR_HOME", "CUR_PF", "CUR_INV", "CUR_APT")}))
              .replace("{{SITE_FOOTER}}", partial("site-footer.html", SOURCES=sources, DISCLAIMER=disclaimer, GENERATED=generated)))
 
 
@@ -32,13 +32,13 @@ def build() -> str:
     return html.replace('"/assets/hub.js"', f'"/assets/hub.js?v={h}"')
 
 
-PF_SOURCES = "<p>목표 비중과 과거 위기의 수익률은 한국 증시 페이지에서 계산한 값이다(한국은행 ECOS, 한국거래소, Shiller, datasets/gold-prices).</p>"
+PF_SOURCES = "<p>비중과 과거 위기의 수익률은 한국은행 ECOS, 한국거래소, Shiller, datasets/gold-prices 자료로 계산했다.</p>"
 PF_DISCLAIMER = "<p>투자 참고 자료이며 투자 권유가 아니다. 세금, 수수료, 상품별 차이는 계산에 넣지 않는다.</p>"
-PF_GENERATED = "<p>목표 비중은 한 달에 한 번 바뀐다.</p>"
+PF_GENERATED = "<p>비중은 달이 끝난 뒤 첫 토요일에 다시 계산한다.</p>"
 
 
 def build_portfolio() -> str:
-    html = compose("portfolio.template.html", "", PF_SOURCES, PF_DISCLAIMER, PF_GENERATED)
+    html = compose("portfolio.template.html", "CUR_PF", PF_SOURCES, PF_DISCLAIMER, PF_GENERATED)
     h = hashlib.sha256((ROOT / "assets" / "portfolio.js").read_bytes()).hexdigest()[:8]
     return html.replace('"/assets/portfolio.js"', f'"/assets/portfolio.js?v={h}"')
 

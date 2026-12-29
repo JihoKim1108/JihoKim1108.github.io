@@ -104,7 +104,7 @@
       tr.appendChild(el("td", !has ? "—" : Math.abs(x.diff) < 0.5 ? "그대로" : won(Math.abs(x.diff)) + (x.diff > 0 ? " 부족" : " 초과"), "num")); body.appendChild(tr);
     });
     $("pf-now-row").hidden = !has;
-    var now = {}; g.list.forEach(function (x) { now[x.id] = x.now; }); bar($("pf-now"), now); bar($("pf-target"), DEC.target);
+    var now = {}; g.list.forEach(function (x) { now[x.id] = x.now; }); bar($("pf-now"), now); bar($("pf-goal"), DEC.target);
     if (!has) return;
     var over = g.list.slice().sort(function (a, b) { return a.diff - b.diff; });
     $("pf-say").textContent = !g.far ? "모든 자산이 목표와 5%p 안쪽입니다. 지금은 옮기지 않아도 됩니다."
@@ -123,6 +123,28 @@
       tr.appendChild(el("td", pct(r.pct), "num")); tr.appendChild(el("td", (r.change < 0 ? "−" : "+") + won(Math.abs(r.change)), "num")); st.appendChild(tr);
     });
   }
+  /* 이번 달 비중과 이유. 문장은 decision.json에 코드가 만들어 둔 것을 그대로 보여 준다. */
+  function list(id, rows, a, b) { var box = clear($(id)); (rows || []).forEach(function (r) { var li = el("li"); li.appendChild(el("b", r[a])); li.appendChild(el("span", r[b])); box.appendChild(li); }); return (rows || []).length > 0; }
+  function explain(d) {
+    $("pf-date").textContent = d.date + " 기준";
+    if (d.title) $("pf-title").textContent = d.title;
+    if (d.answer) $("pf-answer").textContent = d.answer;
+    bar($("pf-target"), d.target);
+    if (d.prev_label) $("pf-prev-label").textContent = d.prev_label;
+    var body = clear($("pf-mix"));
+    CLASSES.forEach(function (c) {
+      var tr = el("tr"), th = el("th"), g = d.gap && d.gap[c[0]]; th.scope = "row"; th.appendChild(el("i", null, "k-" + c[0])); th.appendChild(document.createTextNode(c[1])); tr.appendChild(th);
+      tr.appendChild(el("td", pct(d.target[c[0]]), "num")); tr.appendChild(el("td", d.prev_target ? pct(d.prev_target[c[0]]) : "—", "num"));
+      tr.appendChild(el("td", g == null ? "—" : (g > 0 ? "+" : "") + pct(g), "num")); body.appendChild(tr);
+    });
+    list("pf-steps", d.steps, "title", "text"); $("sec-flip").hidden = !list("pf-flips", d.flips, "title", "text"); $("sec-contra").hidden = !list("pf-contra", d.objections, "title", "detail");
+    $("pf-loss").hidden = !d.loss; $("pf-loss").textContent = d.loss || "";
+    var t = clear($("pf-chip-text")); (d.chip_text || []).forEach(function (x) { t.appendChild(el("p", x)); });
+    var f = clear($("pf-chip"));
+    (d.chip_facts || []).forEach(function (x) { var li = el("li"), v = el("b", x.value); li.appendChild(el("span", x.label)); if (/^https:\/\/jihokim1108\.github\.io\//.test(x.href || "")) { var a = el("a", x.value); a.href = x.href; v = el("b"); v.appendChild(a); } li.appendChild(v); li.appendChild(el("small", x.note)); f.appendChild(li); });
+    $("sec-chip").hidden = !(d.chip_text || []).length;
+    document.querySelectorAll(".ru-jump ol a").forEach(function (a) { var s = document.getElementById(a.getAttribute("href").slice(1)); a.parentNode.hidden = !s || s.hidden; });
+  }
   function init() {
     if (!$("pf-rows")) return;
     load(); drawRows();
@@ -131,8 +153,8 @@
     $("pf-clear").addEventListener("click", function () { state = { rows: START.map(function (r) { return { name: "", kind: r.kind, amount: 0 }; }), add: 0 }; try { localStorage.removeItem(KEY); } catch (e) { /* 무시 */ } $("pf-add").value = ""; drawRows(); draw(); });
     fetch($("pf").getAttribute("data-src"), { cache: "no-cache" }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).then(function (d) {
       if (!d || !d.target || !Array.isArray(d.episodes)) throw new Error("형식 오류");
-      DEC = d; $("pf-date").textContent = d.date + " 자료로 계산한 목표"; draw();
-    }).catch(function (e) { $("pf-date").textContent = "목표 비중을 불러오지 못했습니다(" + e.message + "). 잠시 뒤 새로고침해 주세요."; });
+      DEC = d; explain(d); draw();
+    }).catch(function (e) { $("pf-date").textContent = "불러오지 못함"; $("pf-answer").textContent = "비중을 불러오지 못했습니다(" + e.message + "). 잠시 뒤 새로고침해 주세요."; });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })(this);
